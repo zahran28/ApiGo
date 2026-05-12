@@ -1,0 +1,15 @@
+- setelah sucses pembayaran langsung update stok sesuai jumlah orderan
+- setelah sucses pembayaran langsung update status order menjadi order(status order ada 5 yaitu pending, order, packing, delivery, done)
+- setelah sucses pembayaran langsung kirim email notifikasi ke user
+- setelah sucses pembayaran langsung jeda 1.5 detik untuk memunculkan struk digital yang bisa di download dan di dalamnya di beri tahu no order yang nantinya bisa di lacak sampai tahap mana orderan di proses
+- buat satu halaman untuk treking no pesanan, isinya sumary pesanan dan status orderan
+- buat popup selamat datang di web saat pertama kali masuk yang isinya pilih negara dan mata uang yang akan di tampilkan(mata uang hanya idr dan usd)
+- setelah pesanan sudah sampai tujuan maka otomatis status order menjadi selesai dan kirim email ke user
+- setelah pesanan sudah selesai user bisa memberikan ulasan dan rating untuk produk yang di pesan yang dimana link ulasan di kirim lewat email 
+- aktifkan fitur wishlist dan buat halaman wishlist yang bisa di akses oleh user yang sudah login
+- buat fitur voucher yang bisa di gunakan oleh user yang sudah login
+- buat fitur notifikasi yang bisa di gunakan oleh user yang sudah login
+- aktifkan fitur pencarian dan filter produk yang bisa di gunakan oleh user yang sudah login dan guest acount
+- buat fitur live chat dengan admin yang bisa di gunakan oleh user yang sudah login menggunakan websocket
+- buat fitur login dan registrasi mengunakan google auth dan facebook auth
+- update fitu select order yang bisa di gunakan untuk memilih lebih dari satu orderan ukuran atau warna(untuk beberapa produk)

@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZAZA E-Commerce API — Developer Documentation</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        code,
+        pre,
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .code-block {
+            background: #0d1117;
+            color: #e6edf3;
+        }
+
+        .k {
+            color: #ff7b72;
+        }
+
+        /* keyword / boolean */
+        .s {
+            color: #a5d6ff;
+        }
+
+        /* string */
+        .n {
+            color: #79c0ff;
+        }
+
+        /* key */
+        .v {
+            color: #d2a8ff;
+        }
+
+        /* number */
+        .c {
+            color: #8b949e;
+        }
+
+        /* comment */
+        html {
+            scroll-behavior: smooth;
+        }
+
+        section {
+            scroll-margin-top: 1.5rem;
+        }
+
+        .method-get {
+            background: #dbeafe;
+            color: #1d4ed8;
+        }
+
+        .method-post {
+            background: #dcfce7;
+            color: #15803d;
+        }
+
+        .method-put {
+            background: #fef9c3;
+            color: #a16207;
+        }
+
+        .method-patch {
+            background: #f3e8ff;
+            color: #7e22ce;
+        }
+
+        .method-delete {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        .badge-auth {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .badge-public {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .active-link {
+            background: #eff6ff;
+            color: #2563eb;
+        }
+
+        .endpoint-card {
+            transition: box-shadow .2s;
+        }
+
+        .endpoint-card:hover {
+            box-shadow: 0 4px 20px rgba(0, 0, 0, .08);
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50 text-slate-800 flex h-screen overflow-hidden">
+
+    <!-- SIDEBAR -->
+    <aside class="w-64 bg-white border-r border-slate-200 flex-shrink-0 h-full overflow-y-auto">
+        <div class="px-5 py-6 border-b border-slate-100">
+            <div class="flex items-center gap-2 mb-1">
+                <div class="w-7 h-7 bg-blue-600 rounded-lg flex items-center justify-center">
+                    <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                </div>
+                <h1 class="text-lg font-bold text-slate-900">ZAZA API</h1>
+            </div>
+            <p class="text-xs text-slate-400 ml-9">v1.0 · Enterprise Docs</p>
+        </div>
+        <nav class="p-3 text-sm space-y-4">
+            <div>
+                <p class="px-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Basics</p>
+                <a href="#overview"
+                    class="nav-link block px-2 py-1.5 rounded text-slate-600 hover:bg-slate-100">Overview</a>
+                <a href="#auth"
+                    class="nav-link block px-2 py-1.5 rounded text-slate-600 hover:bg-slate-100">Authentication</a>
+                <a href="#responses"
+                    class="nav-link block px-2 py-1.5 rounded text-slate-600 hover:bg-slate-100">Response Format</a>
+                <a href="#statuscodes"
+                    class="nav-link block px-2 py-1.5 rounded text-slate-600 hover:bg-slate-100">Status Codes</a>
+            </div>
+            <div>
+                <p class="px-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Endpoints</p>
+                <a href="#ep-auth" class="nav-link block px-2 py-1.5 rounded text-slate-600 hover:bg-slate-100">Auth</a>
+                <a href="#ep-products"
+                    class="nav-link block px-2 py-1.5 rounded text-slate-600 hover:bg-slate-100">Products &
+                    Categories</a>
+                <a href="#ep-cart" class="nav-link block px-2 py-1.5 rounded text-slate-600 hover:bg-slate-100">Shopping
+                    Cart</a>
+                <a href="#ep-addresses"
+                    class="nav-link block px-2 py-1.5 rounded text-slate-600 hover:bg-slate-100">Addresses</a>
+                <a href="#ep-shipping"
+                    class="nav-link block px-2 py-1.5 rounded text-slate-600 hover:bg-slate-100">Shipping</a>
+                <a href="#ep-orders"
+                    class="nav-link block px-2 py-1.5 rounded text-slate-600 hover:bg-slate-100">Orders</a>
+                <a href="#ep-payments"
+                    class="nav-link block px-2 py-1.5 rounded text-slate-600 hover:bg-slate-100">Payments</a>
+                <a href="#ep-reviews"
+                    class="nav-link block px-2 py-1.5 rounded text-slate-600 hover:bg-slate-100">Reviews</a>
+            </div>
+        </nav>
+    </aside>
+
+    <!-- MAIN -->
+    <main id="main" class="flex-1 h-full overflow-y-auto">
+        <div class="max-w-4xl mx-auto px-8 py-10">
+
+            <!-- ── OVERVIEW ── -->
+            <section id="overview" class="mb-16">
+                <div class="flex items-center gap-3 mb-4">
+                    <span class="text-3xl">⚡</span>
+                    <h2 class="text-3xl font-bold text-slate-900">ZAZA E-Commerce API</h2>
+                </div>
+                <p class="text-slate-600 leading-relaxed mb-4">A clean-architecture, enterprise-grade REST API powering
+                    the ZAZA shopping platform. Built with Go + Chi router, PostgreSQL, Redis, Midtrans payments, and
+                    RajaOngkir shipping.</p>
+                <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 flex items-start gap-3">
+                    <span class="text-blue-500 mt-0.5">🔗</span>
+                    <div>
+                        <p class="text-sm font-semibold text-blue-900">Base URL</p>
+                        <code class="text-blue-700 text-sm">http://localhost:8080/api/v1</code>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ── AUTH ── -->
+            <section id="auth" class="mb-16 pt-8 border-t border-slate-200">
+                <h2 class="text-2xl font-bold text-slate-900 mb-3">Authentication</h2>
+                <p class="text-slate-600 mb-4">Protected endpoints require a Bearer JWT access token in the <code
+                        class="bg-slate-100 px-1 rounded">Authorization</code> header. Access tokens expire in
+                    <strong>15 minutes</strong>; use the refresh token (7 days) to renew.</p>
+                <div class="code-block rounded-lg px-4 py-3 text-sm mb-4">
+                    <span class="c"># Include in every authenticated request</span><br>
+                    Authorization: Bearer &lt;access_token&gt;
+                </div>
+                <p class="text-sm text-slate-500">Tokens are blacklisted on logout via Redis. Revoked tokens return
+                    <code class="bg-slate-100 px-1 rounded">401 Unauthorized</code>.</p>
+            </section>
+
+            <!-- ── RESPONSE FORMAT ── -->
+            <section id="responses" class="mb-16 pt-8 border-t border-slate-200">
+                <h2 class="text-2xl font-bold text-slate-900 mb-6">Response Format</h2>
+                <p class="text-slate-600 mb-6">All responses are <strong>JSON only</strong>. HTTP status codes are
+                    delivered via response headers — never duplicated in the body. Three top-level wrappers: <code
+                        class="bg-slate-100 px-1 rounded">data</code>, <code
+                        class="bg-slate-100 px-1 rounded">meta</code>, <code
+                        class="bg-slate-100 px-1 rounded">error</code>.</p>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Success -->
+                    <div>
+                        <h4 class="font-semibold text-slate-800 mb-2 flex items-center gap-2"><span
+                                class="text-green-500">✓</span> Success</h4>
+                        <div class="code-block rounded-lg p-4 text-xs">
+                            <pre><code>{
+  <span class="n">"message"</span>: <span class="s">"Resource created"</span>,  <span class="c">// omitted on GET</span>
+  <span class="n">"data"</span>: { <span class="c">/* object or array */</span> }
+}</code></pre>
+                        </div>
+                    </div>
+                    <!-- List -->
+                    <div>
+                        <h4 class="font-semibold text-slate-800 mb-2 flex items-center gap-2"><span
+                                class="text-blue-500">≡</span> Paginated List</h4>
+                        <div class="code-block rounded-lg p-4 text-xs">
+                            <pre><code>{
+  <span class="n">"data"</span>: [ <span class="c">/* array */</span> ],
+  <span class="n">"meta"</span>: {
+    <span class="n">"page"</span>:  <span class="v">1</span>,
+    <span class="n">"limit"</span>: <span class="v">10</span>,
+    <span class="n">"total"</span>: <span class="v">100</span>
+  }
+}</code></pre>
+                        </div>
+                    </div>
+                    <!-- Error -->
+                    <div>
+                        <h4 class="font-semibold text-slate-800 mb-2 flex items-center gap-2"><span
+                                class="text-red-500">✗</span> Error</h4>
+                        <div class="code-block rounded-lg p-4 text-xs">
+                            <pre><code>{
+  <span class="n">"error"</span>: {
+    <span class="n">"code"</span>:    <span class="s">"RESOURCE_NOT_FOUND"</span>,
+    <span class="n">"message"</span>: <span class="s">"The requested resource was not found"</span>
+  }
+}</code></pre>
+                        </div>
+                    </div>
+                    <!-- Validation -->
+                    <div>
+                        <h4 class="font-semibold text-slate-800 mb-2 flex items-center gap-2"><span
+                                class="text-orange-500">⚠</span> Validation Error</h4>
+                        <div class="code-block rounded-lg p-4 text-xs">
+                            <pre><code>{
+  <span class="n">"error"</span>: {
+    <span class="n">"code"</span>:    <span class="s">"VALIDATION_ERROR"</span>,
+    <span class="n">"message"</span>: <span class="s">"Invalid request data"</span>,
+    <span class="n">"fields"</span>: {
+      <span class="n">"email"</span>: <span class="s">"email is required"</span>
+    }
+  }
+}</code></pre>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ── STATUS CODES ── -->
+            <section id="statuscodes" class="mb-16 pt-8 border-t border-slate-200">
+                <h2 class="text-2xl font-bold text-slate-900 mb-4">HTTP Status Codes</h2>
+                <table class="w-full text-sm border border-slate-200 rounded-lg overflow-hidden">
+                    <thead class="bg-slate-50 text-slate-700 font-semibold">
+                        <tr>
+                            <th class="px-4 py-2 text-left w-16">Code</th>
+                            <th class="px-4 py-2 text-left">Meaning</th>
+                            <th class="px-4 py-2 text-left">When Used</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        <tr>
+                            <td class="px-4 py-2 font-mono text-green-700">200</td>
+                            <td class="px-4 py-2 font-medium">OK</td>
+                            <td class="px-4 py-2 text-slate-500">GET, PUT, PATCH success</td>
+                        </tr>
+                        <tr>
+                            <td class="px-4 py-2 font-mono text-green-700">201</td>
+                            <td class="px-4 py-2 font-medium">Created</td>
+                            <td class="px-4 py-2 text-slate-500">Resource created (POST)</td>
+                        </tr>
+                        <tr>
+                            <td class="px-4 py-2 font-mono text-green-700">204</td>
+                            <td class="px-4 py-2 font-medium">No Content</td>
+                            <td class="px-4 py-2 text-slate-500">DELETE success (empty body)</td>
+                        </tr>
+                        <tr class="bg-slate-50">
+                            <td class="px-4 py-2 font-mono text-red-600">400</td>
+                            <td class="px-4 py-2 font-medium">Bad Request</td>
+                            <td class="px-4 py-2 text-slate-500">Malformed JSON or missing required fields</td>
+                        </tr>
+                        <tr class="bg-slate-50">
+                            <td class="px-4 py-2 font-mono text-red-600">401</td>
+                            <td class="px-4 py-2 font-medium">Unauthorized</td>
+                            <td class="px-4 py-2 text-slate-500">Missing or invalid/expired token</td>
+                        </tr>
+                        <tr class="bg-slate-50">
+                            <td class="px-4 py-2 font-mono text-red-600">403</td>
+                            <td class="px-4 py-2 font-medium">Forbidden</td>
+                            <td class="px-4 py-2 text-slate-500">Insufficient role permissions</td>
+                        </tr>
+                        <tr class="bg-slate-50">
+                            <td class="px-4 py-2 font-mono text-red-600">404</td>
+                            <td class="px-4 py-2 font-medium">Not Found</td>
+                            <td class="px-4 py-2 text-slate-500">Resource does not exist</td>
+                        </tr>
+                        <tr class="bg-slate-50">
+                            <td class="px-4 py-2 font-mono text-red-600">409</td>
+                            <td class="px-4 py-2 font-medium">Conflict</td>
+                            <td class="px-4 py-2 text-slate-500">Duplicate resource (e.g., email already exists)</td>
+                        </tr>
+                        <tr class="bg-slate-50">
+                            <td class="px-4 py-2 font-mono text-red-600">422</td>
+                            <td class="px-4 py-2 font-medium">Unprocessable</td>
+                            <td class="px-4 py-2 text-slate-500">Validation errors or business logic failure</td>
+                        </tr>
+                        <tr class="bg-slate-50">
+                            <td class="px-4 py-2 font-mono text-red-600">429</td>
+                            <td class="px-4 py-2 font-medium">Too Many Requests</td>
+                            <td class="px-4 py-2 text-slate-500">Rate limit exceeded</td>
+                        </tr>
+                        <tr class="bg-slate-50">
+                            <td class="px-4 py-2 font-mono text-red-600">500</td>
+                            <td class="px-4 py-2 font-medium">Internal Server Error</td>
+                            <td class="px-4 py-2 text-slate-500">Unexpected server-side error</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <!-- ── AUTH ENDPOINTS ── -->
+            <section id="ep-auth" class="mb-16 pt-8 border-t border-slate-200">
+                <h2 class="text-2xl font-bold text-slate-900 mb-6">Auth</h2>
+
+                <!-- Register -->
+                <div class="endpoint-card bg-white border border-slate-200 rounded-xl mb-4 overflow-hidden">
+                    <div class="flex items-center gap-3 px-5 py-3 bg-slate-50 border-b border-slate-200">
+                        <span class="method-post text-xs font-bold px-2 py-0.5 rounded">POST</span>
+                        <code class="font-semibold">/users/register</code>
+                        <span class="badge-public text-xs font-medium px-2 py-0.5 rounded ml-auto">Public</span>
+                    </div>
+                    <div class="p-5 grid md:grid-cols-2 gap-6">
+                        <div>
+                            <p class="text-slate-600 text-sm mb-3">Create a new customer account. Passwords are hashed
+                                with bcrypt.</p>
+                            <p class="text-xs font-semibold text-slate-500 uppercase mb-1">Request Body</p>
+                            <div class="code-block rounded p-3 text-xs">
+                                <pre><code>{
+  <span class="n">"name"</span>:     <span class="s">"Jane Doe"</span>,
+  <span class="n">"email"</span>:    <span class="s">"jane@example.com"</span>,
+  <span class="n">"password"</span>: <span class="s">"secret123"</span>
+}</code></pre>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-2">Returns: <code>201</code> · Errors: <code>400</code>
+                                <code>409</code> <code>422</code></p>
+                        </div>
+                        <div>
+                            <p class="text-xs font-semibold text-slate-500 uppercase mb-1">Success Response — 201</p>
+                            <div class="code-block rounded p-3 text-xs">
+                                <pre><code>{
+  <span class="n">"message"</span>: <span class="s">"Registration successful, please login"</span>,
+  <span class="n">"data"</span>: <span class="k">null</span>
+}</code></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Login -->
+                <div class="endpoint-card bg-white border border-slate-200 rounded-xl mb-4 overflow-hidden">
+                    <div class="flex items-center gap-3 px-5 py-3 bg-slate-50 border-b border-slate-200">
+                        <span class="method-post text-xs font-bold px-2 py-0.5 rounded">POST</span>
+                        <code class="font-semibold">/users/login</code>
+                        <span class="badge-public text-xs font-medium px-2 py-0.5 rounded ml-auto">Public</span>
+                    </div>
+                    <div class="p-5 grid md:grid-cols-2 gap-6">
+                        <div>
+                            <p class="text-slate-600 text-sm mb-3">Authenticate and receive access + refresh tokens.</p>
+                            <div class="code-block rounded p-3 text-xs">
+                                <pre><code>{
+  <span class="n">"email"</span>:    <span class="s">"jane@example.com"</span>,
+  <span class="n">"password"</span>: <span class="s">"secret123"</span>
+}</code></pre>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-2">Returns: <code>200</code> · Errors: <code>400</code>
+                                <code>401</code> <code>422</code></p>
+                        </div>
+                        <div>
+                            <p class="text-xs font-semibold text-slate-500 uppercase mb-1">Success Response — 200</p>
+                            <div class="code-block rounded p-3 text-xs">
+                                <pre><code>{
+  <span class="n">"message"</span>: <span class="s">"Login successful"</span>,
+  <span class="n">"data"</span>: {
+    <span class="n">"access_token"</span>:  <span class="s">"eyJhbGci..."</span>,
+    <span class="n">"refresh_token"</span>: <span class="s">"eyJhbGci..."</span>,
+    <span class="n">"expires_in"</span>:    <span class="v">900</span>
+  }
+}</code></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- refresh / logout compact -->
+                <div class="grid md:grid-cols-2 gap-4">
+                    <div class="endpoint-card bg-white border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="flex items-center gap-3 px-5 py-3 bg-slate-50 border-b border-slate-200">
+                            <span class="method-post text-xs font-bold px-2 py-0.5 rounded">POST</span>
+                            <code class="font-semibold text-sm">/users/refresh-token</code>
+                            <span class="badge-public text-xs font-medium px-2 py-0.5 rounded ml-auto">Public</span>
+                        </div>
+                        <div class="p-4 text-sm text-slate-600">
+                            <p class="mb-2">Exchange a refresh token for a new access token.</p>
+                            <div class="code-block rounded p-3 text-xs">
+                                <pre><code>{ <span class="n">"refresh_token"</span>: <span class="s">"eyJ..."</span> }</code></pre>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-2">Returns: <code>200</code> · Errors: <code>400</code>
+                                <code>401</code></p>
+                        </div>
+                    </div>
+                    <div class="endpoint-card bg-white border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="flex items-center gap-3 px-5 py-3 bg-slate-50 border-b border-slate-200">
+                            <span class="method-post text-xs font-bold px-2 py-0.5 rounded">POST</span>
+                            <code class="font-semibold text-sm">/users/logout</code>
+                            <span class="badge-auth text-xs font-medium px-2 py-0.5 rounded ml-auto">🔐 Auth</span>
+                        </div>
+                        <div class="p-4 text-sm text-slate-600">
+                            <p class="mb-2">Blacklist the current access token and revoke the refresh token.</p>
+                            <div class="code-block rounded p-3 text-xs">
+                                <pre><code>{ <span class="n">"refresh_token"</span>: <span class="s">"eyJ..."</span> }</code></pre>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-2">Returns: <code>200</code> · Errors: <code>400</code>
+                                <code>401</code></p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid md:grid-cols-2 gap-4 mt-4">
+                    <div class="endpoint-card bg-white border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="flex items-center gap-3 px-5 py-3 bg-slate-50 border-b border-slate-200">
+                            <span class="method-post text-xs font-bold px-2 py-0.5 rounded">POST</span>
+                            <code class="font-semibold text-sm">/users/forgot-password</code>
+                            <span class="badge-public text-xs font-medium px-2 py-0.5 rounded ml-auto">Public</span>
+                        </div>
+                        <div class="p-4 text-sm text-slate-600">
+                            <p class="mb-2">Request an OTP code to the registered email. Always returns 200 to prevent
+                                email enumeration.</p>
+                            <div class="code-block rounded p-3 text-xs">
+                                <pre><code>{ <span class="n">"email"</span>: <span class="s">"jane@example.com"</span> }</code></pre>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="endpoint-card bg-white border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="flex items-center gap-3 px-5 py-3 bg-slate-50 border-b border-slate-200">
+                            <span class="method-post text-xs font-bold px-2 py-0.5 rounded">POST</span>
+                            <code class="font-semibold text-sm">/users/reset-password</code>
+                            <span class="badge-public text-xs font-medium px-2 py-0.5 rounded ml-auto">Public</span>
+                        </div>
+                        <div class="p-4 text-sm text-slate-600">
+                            <p class="mb-2">Reset password using the OTP code sent to email.</p>
+                            <div class="code-block rounded p-3 text-xs">
+                                <pre><code>{
+  <span class="n">"email"</span>:        <span class="s">"jane@example.com"</span>,
+  <span class="n">"otp"</span>:          <span class="s">"123456"</span>,
+  <span class="n">"new_password"</span>: <span class="s">"newpass"</span>
+}</code></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ── PRODUCTS ── -->
+            <section id="ep-products" class="mb-16 pt-8 border-t border-slate-200">
+                <h2 class="text-2xl font-bold text-slate-900 mb-6">Products &amp; Categories</h2>
+
+                <div class="endpoint-card bg-white border border-slate-200 rounded-xl mb-4 overflow-hidden">
+                    <div class="flex items-center gap-3 px-5 py-3 bg-slate-50 border-b border-slate-200">
+                        <span class="method-get text-xs font-bold px-2 py-0.5 rounded">GET</span>
+                        <code class="font-semibold">/products</code>
+                        <span class="badge-public text-xs font-medium px-2 py-0.5 rounded ml-auto">Public</span>
+                    </div>
+                    <div class="p-5 grid md:grid-cols-2 gap-6">
+                        <div>
+                            <p class="text-slate-600 text-sm mb-3">Paginated product list with search and filter
+                                support.</p>
+                            <p class="text-xs font-semibold text-slate-500 uppercase mb-1">Query Parameters</p>
+                            <table class="text-xs w-full">
+                                <tr>
+                                    <td class="font-mono pr-3 text-blue-700">q</td>
+                                    <td class="text-slate-500">Search keyword</td>
+                                </tr>
+                                <tr>
+                                    <td class="font-mono pr-3 text-blue-700">category_id</td>
+                                    <td class="text-slate-500">Filter by category UUID</td>
+                                </tr>
+                                <tr>
+                                    <td class="font-mono pr-3 text-blue-700">min_price</td>
+                                    <td class="text-slate-500">Minimum price (IDR)</td>
+                                </tr>
+                                <tr>
+                                    <td class="font-mono pr-3 text-blue-700">max_price</td>
+                                    <td class="text-slate-500">Maximum price (IDR)</td>
+                                </tr>
+                                <tr>
+                                    <td class="font-mono pr-3 text-blue-700">sort_by</td>
+                                    <td class="text-slate-500">price_asc · price_desc · newest</td>
+                                </tr>
+                                <tr>
+                                    <td class="font-mono pr-3 text-blue-700">page</td>
+                                    <td class="text-slate-500">Default: 1</td>
+                                </tr>
+                                <tr>
+                                    <td class="font-mono pr-3 text-blue-700">limit</td>
+                                    <td class="text-slate-500">Default: 10 · Max: 100</td>
+                                </tr>
+                            </table>
+                            <p class="text-xs text-slate-400 mt-3">Returns: <code>200</code> · Errors: <code>500</code>
+                            </p>
+                        </div>
+                        <div>
+                            <p class="text-xs font-semibold text-slate-500 uppercase mb-1">Success Response — 200</p>
+                            <div class="code-block rounded p-3 text-xs">
+                                <pre><code>{
+  <span class="n">"data"</span>: [
+    {
+      <span class="n">"id"</span>:    <span class="s">"uuid"</span>,
+      <span class="n">"name"</span>:  <span class="s">"Laptop X1"</span>,
+      <span class="n">"slug"</span>:  <span class="s">"laptop-x1"</span>,
+      <span class="n">"price"</span>: <span class="v">12000000</span>,
+      <span class="n">"stock"</span>: <span class="v">25</span>
+    }
+  ],
+  <span class="n">"meta"</span>: {
+    <span class="n">"page"</span>: <span class="v">1</span>, <span class="n">"limit"</span>: <span class="v">10</span>, <span class="n">"total"</span>: <span class="v">84</span>
+  }
+}</code></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid md:grid-cols-2 gap-4">
+                    <div class="endpoint-card bg-white border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="flex items-center gap-3 px-5 py-3 bg-slate-50 border-b border-slate-200">
+                            <span class="method-get text-xs font-bold px-2 py-0.5 rounded">GET</span>
+                            <code class="font-semibold text-sm">/products/{slug}</code>
+                            <span class="badge-public text-xs font-medium px-2 py-0.5 rounded ml-auto">Public</span>
+                        </div>
+                        <div class="p-4">
+                            <p class="text-slate-600 text-sm mb-2">Full product detail including discount info and SEO
+                                schema.</p>
+                            <p class="text-xs text-slate-400">Returns: <code>200</code> · Errors: <code>404</code></p>
+                        </div>
+                    </div>
+                    <div class="endpoint-card bg-white border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="flex items-center gap-3 px-5 py-3 bg-slate-50 border-b border-slate-200">
+                            <span class="method-get text-xs font-bold px-2 py-0.5 rounded">GET</span>
+                            <code class="font-semibold text-sm">/categories</code>
+                            <span class="badge-public text-xs font-medium px-2 py-0.5 rounded ml-auto">Public</span>
+                        </div>
+                        <div class="p-4">
+                            <p class="text-slate-600 text-sm mb-2">Full list of product categories.</p>
+                            <p class="text-xs text-slate-400">Returns: <code>200</code> · Errors: <code>500</code></p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ── CART ── -->
+            <section id="ep-cart" class="mb-16 pt-8 border-t border-slate-200">
+                <h2 class="text-2xl font-bold text-slate-900 mb-6">Shopping Cart <span
+                        class="text-sm font-normal text-slate-400 ml-2">Redis-backed</span></h2>
+                <div class="grid md:grid-cols-3 gap-4">
+                    <div class="endpoint-card bg-white border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="flex items-center gap-2 px-4 py-3 bg-slate-50 border-b border-slate-200">
+                            <span class="method-get text-xs font-bold px-2 py-0.5 rounded">GET</span>
+                            <code class="text-sm font-semibold">/cart</code>
+                            <span class="badge-auth text-xs font-medium px-1.5 py-0.5 rounded ml-auto">🔐</span>
+                        </div>
+                        <div class="p-4 text-sm text-slate-600">View all items in the current cart. <p
+                                class="text-xs text-slate-400 mt-1">Returns: <code>200</code></p>
+                        </div>
+                    </div>
+                    <div class="endpoint-card bg-white border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="flex items-center gap-2 px-4 py-3 bg-slate-50 border-b border-slate-200">
+                            <span class="method-post text-xs font-bold px-2 py-0.5 rounded">POST</span>
+                            <code class="text-sm font-semibold">/cart/items</code>
+                            <span class="badge-auth text-xs font-medium px-1.5 py-0.5 rounded ml-auto">🔐</span>
+                        </div>
+                        <div class="p-4 text-sm text-slate-600">
+                            Add or update cart item. Validates live stock.
+                            <div class="code-block rounded p-2 text-xs mt-2">
+                                <pre><code>{
+  <span class="n">"product_id"</span>: <span class="s">"uuid"</span>,
+  <span class="n">"quantity"</span>:  <span class="v">2</span>
+}</code></pre>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-1">Returns: <code>200</code> · Errors: <code>400</code>
+                                <code>422</code></p>
+                        </div>
+                    </div>
+                    <div class="endpoint-card bg-white border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="flex items-center gap-2 px-4 py-3 bg-slate-50 border-b border-slate-200">
+                            <span class="method-delete text-xs font-bold px-2 py-0.5 rounded">DEL</span>
+                            <code class="text-sm font-semibold">/cart/items/{id}</code>
+                            <span class="badge-auth text-xs font-medium px-1.5 py-0.5 rounded ml-auto">🔐</span>
+                        </div>
+                        <div class="p-4 text-sm text-slate-600">Remove a specific item from cart. <p
+                                class="text-xs text-slate-400 mt-1">Returns: <code>200</code> · Errors: <code>404</code>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ── ADDRESSES ── -->
+            <section id="ep-addresses" class="mb-16 pt-8 border-t border-slate-200">
+                <h2 class="text-2xl font-bold text-slate-900 mb-4">Addresses</h2>
+                <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                    <table class="w-full text-sm">
+                        <thead class="bg-slate-50 text-slate-600 text-xs font-semibold uppercase">
+                            <tr>
+                                <th class="px-4 py-2 text-left">Method</th>
+                                <th class="px-4 py-2 text-left">Path</th>
+                                <th class="px-4 py-2 text-left">Description</th>
+                                <th class="px-4 py-2 text-left">Response</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr>
+                                <td class="px-4 py-2"><span
+                                        class="method-get text-xs font-bold px-1.5 py-0.5 rounded">GET</span></td>
+                                <td class="px-4 py-2 font-mono text-xs">/addresses</td>
+                                <td class="px-4 py-2 text-slate-600">List all saved addresses</td>
+                                <td class="px-4 py-2 text-slate-400 text-xs">200</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-2"><span
+                                        class="method-post text-xs font-bold px-1.5 py-0.5 rounded">POST</span></td>
+                                <td class="px-4 py-2 font-mono text-xs">/addresses</td>
+                                <td class="px-4 py-2 text-slate-600">Save a new shipping address</td>
+                                <td class="px-4 py-2 text-slate-400 text-xs">201 · 400 · 422</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-2"><span
+                                        class="method-get text-xs font-bold px-1.5 py-0.5 rounded">GET</span></td>
+                                <td class="px-4 py-2 font-mono text-xs">/addresses/{id}</td>
+                                <td class="px-4 py-2 text-slate-600">Get a single address</td>
+                                <td class="px-4 py-2 text-slate-400 text-xs">200 · 404</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-2"><span
+                                        class="method-put text-xs font-bold px-1.5 py-0.5 rounded">PUT</span></td>
+                                <td class="px-4 py-2 font-mono text-xs">/addresses/{id}</td>
+                                <td class="px-4 py-2 text-slate-600">Update address fields</td>
+                                <td class="px-4 py-2 text-slate-400 text-xs">200 · 400 · 404</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-2"><span
+                                        class="method-delete text-xs font-bold px-1.5 py-0.5 rounded">DEL</span></td>
+                                <td class="px-4 py-2 font-mono text-xs">/addresses/{id}</td>
+                                <td class="px-4 py-2 text-slate-600">Delete address</td>
+                                <td class="px-4 py-2 text-slate-400 text-xs">200 · 404</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-2"><span
+                                        class="method-patch text-xs font-bold px-1.5 py-0.5 rounded">PATCH</span></td>
+                                <td class="px-4 py-2 font-mono text-xs">/addresses/{id}/primary</td>
+                                <td class="px-4 py-2 text-slate-600">Set as primary delivery address</td>
+                                <td class="px-4 py-2 text-slate-400 text-xs">200 · 404</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div class="px-4 py-3 bg-slate-50 border-t border-slate-200">
+                        <p class="text-xs text-slate-500">All address endpoints require <span
+                                class="badge-auth px-1.5 py-0.5 rounded font-medium text-xs">🔐 Auth</span></p>
+                    </div>
+                </div>
+
+                <div class="mt-4 bg-white border border-slate-200 rounded-xl p-5">
+                    <p class="text-xs font-semibold text-slate-500 uppercase mb-2">Address Request Body (POST / PUT)</p>
+                    <div class="code-block rounded p-3 text-xs">
+                        <pre><code>{
+  <span class="n">"recipient_name"</span>: <span class="s">"Jane Doe"</span>,
+  <span class="n">"phone"</span>:          <span class="s">"08123456789"</span>,
+  <span class="n">"province_id"</span>:    <span class="s">"11"</span>,
+  <span class="n">"city_id"</span>:        <span class="s">"153"</span>,
+  <span class="n">"full_address"</span>:   <span class="s">"Jl. Sudirman No. 1, Jakarta"</span>,
+  <span class="n">"postal_code"</span>:   <span class="s">"10220"</span>
+}</code></pre>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ── SHIPPING ── -->
+            <section id="ep-shipping" class="mb-16 pt-8 border-t border-slate-200">
+                <h2 class="text-2xl font-bold text-slate-900 mb-6">Shipping <span
+                        class="text-sm font-normal text-slate-400 ml-2">Powered by RajaOngkir · Redis cached</span></h2>
+                <div class="grid md:grid-cols-3 gap-4">
+                    <div class="endpoint-card bg-white border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="flex items-center gap-2 px-4 py-3 bg-slate-50 border-b border-slate-200">
+                            <span class="method-get text-xs font-bold px-2 py-0.5 rounded">GET</span>
+                            <code class="text-sm font-semibold">/shipping/provinces</code>
+                        </div>
+                        <div class="p-4 text-sm text-slate-600">All provinces. Cached in Redis for ultra-fast response.
+                            <p class="text-xs text-slate-400 mt-1">Returns: <code>200</code></p>
+                        </div>
+                    </div>
+                    <div class="endpoint-card bg-white border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="flex items-center gap-2 px-4 py-3 bg-slate-50 border-b border-slate-200">
+                            <span class="method-get text-xs font-bold px-2 py-0.5 rounded">GET</span>
+                            <code class="text-sm font-semibold">/shipping/cities</code>
+                        </div>
+                        <div class="p-4 text-sm text-slate-600">Cities for a province. Query: <code
+                                class="text-xs">?province_id=11</code>
+                            <p class="text-xs text-slate-400 mt-1">Returns: <code>200</code> · Errors: <code>400</code>
+                            </p>
+                        </div>
+                    </div>
+                    <div class="endpoint-card bg-white border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="flex items-center gap-2 px-4 py-3 bg-slate-50 border-b border-slate-200">
+                            <span class="method-post text-xs font-bold px-2 py-0.5 rounded">POST</span>
+                            <code class="text-sm font-semibold">/shipping/cost</code>
+                        </div>
+                        <div class="p-4 text-sm text-slate-600">
+                            Calculate shipping rates by courier.
+                            <div class="code-block rounded p-2 text-xs mt-2">
+                                <pre><code>{
+  <span class="n">"origin"</span>:      <span class="s">"501"</span>,
+  <span class="n">"destination"</span>: <span class="s">"153"</span>,
+  <span class="n">"weight"</span>:      <span class="v">1500</span>,  <span class="c">// grams</span>
+  <span class="n">"courier"</span>:     <span class="s">"jne"</span>
+}</code></pre>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-1">Returns: <code>200</code> · Errors: <code>400</code>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ── ORDERS ── -->
+            <section id="ep-orders" class="mb-16 pt-8 border-t border-slate-200">
+                <h2 class="text-2xl font-bold text-slate-900 mb-6">Orders</h2>
+
+                <div
+                    class="endpoint-card bg-white border border-slate-200 rounded-xl mb-4 overflow-hidden bg-gradient-to-r from-slate-900 to-slate-800 text-white">
+                    <div class="flex items-center gap-3 px-5 py-3 border-b border-slate-700">
+                        <span class="bg-green-500 text-white text-xs font-bold px-2 py-0.5 rounded">POST</span>
+                        <code class="font-semibold text-white">/orders</code>
+                        <span class="badge-auth text-xs font-medium px-2 py-0.5 rounded ml-auto">🔐 Auth</span>
+                    </div>
+                    <div class="p-5 grid md:grid-cols-2 gap-6">
+                        <div>
+                            <p class="text-slate-300 text-sm mb-3">Core checkout engine. Runs an atomic PostgreSQL
+                                transaction: validates stock → decrements inventory → writes order → flushes cart →
+                                initiates Midtrans charge.</p>
+                            <div class="bg-black bg-opacity-40 rounded p-3 text-xs">
+                                <pre><code>{
+  <span class="n">"address_id"</span>:       <span class="v">1</span>,
+  <span class="n">"shipping_service"</span>: <span class="s">"JNE REG"</span>,
+  <span class="n">"payment_method"</span>:  <span class="s">"bank_transfer"</span>
+}</code></pre>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-2">Returns: <code>201</code> · Errors: <code>400</code>
+                                <code>401</code> <code>404</code> <code>422</code></p>
+                        </div>
+                        <div>
+                            <p class="text-xs font-semibold text-slate-400 uppercase mb-1">Success Response — 201</p>
+                            <div class="bg-black bg-opacity-40 rounded p-3 text-xs">
+                                <pre><code>{
+  <span class="n">"message"</span>: <span class="s">"Order created successfully"</span>,
+  <span class="n">"data"</span>: {
+    <span class="n">"order_id"</span>:       <span class="v">2048</span>,
+    <span class="n">"status"</span>:         <span class="s">"PENDING_PAYMENT"</span>,
+    <span class="n">"grand_total"</span>:    <span class="v">135000</span>,
+    <span class="n">"payment"</span>: {
+      <span class="n">"va_number"</span>: <span class="s">"1234567890"</span>,
+      <span class="n">"bank"</span>:      <span class="s">"bca"</span>
+    }
+  }
+}</code></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid md:grid-cols-3 gap-4">
+                    <div class="endpoint-card bg-white border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="flex items-center gap-2 px-4 py-3 bg-slate-50 border-b border-slate-200">
+                            <span class="method-get text-xs font-bold px-2 py-0.5 rounded">GET</span>
+                            <code class="text-sm font-semibold">/orders</code>
+                            <span class="badge-auth text-xs font-medium px-1.5 py-0.5 rounded ml-auto">🔐</span>
+                        </div>
+                        <div class="p-4 text-sm text-slate-600">List all orders for the authenticated user. <p
+                                class="text-xs text-slate-400 mt-1">Returns: <code>200</code></p>
+                        </div>
+                    </div>
+                    <div class="endpoint-card bg-white border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="flex items-center gap-2 px-4 py-3 bg-slate-50 border-b border-slate-200">
+                            <span class="method-get text-xs font-bold px-2 py-0.5 rounded">GET</span>
+                            <code class="text-sm font-semibold">/orders/{id}</code>
+                            <span class="badge-auth text-xs font-medium px-1.5 py-0.5 rounded ml-auto">🔐</span>
+                        </div>
+                        <div class="p-4 text-sm text-slate-600">Full order detail including items and payment info. <p
+                                class="text-xs text-slate-400 mt-1">Returns: <code>200</code> · Errors: <code>404</code>
+                            </p>
+                        </div>
+                    </div>
+                    <div class="endpoint-card bg-white border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="flex items-center gap-2 px-4 py-3 bg-slate-50 border-b border-slate-200">
+                            <span class="method-get text-xs font-bold px-2 py-0.5 rounded">GET</span>
+                            <code class="text-sm font-semibold">/orders/{id}/invoice</code>
+                            <span class="badge-auth text-xs font-medium px-1.5 py-0.5 rounded ml-auto">🔐</span>
+                        </div>
+                        <div class="p-4 text-sm text-slate-600">Stream a PDF invoice. Only available for <code
+                                class="text-xs">PAID</code> / <code class="text-xs">DONE</code> orders. <p
+                                class="text-xs text-slate-400 mt-1">Returns: <code>application/pdf</code> · Errors:
+                                <code>400</code> <code>404</code></p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ── PAYMENTS ── -->
+            <section id="ep-payments" class="mb-16 pt-8 border-t border-slate-200">
+                <h2 class="text-2xl font-bold text-slate-900 mb-4">Payments</h2>
+                <div class="endpoint-card bg-white border border-slate-200 rounded-xl overflow-hidden">
+                    <div class="flex items-center gap-3 px-5 py-3 bg-slate-50 border-b border-slate-200">
+                        <span class="method-post text-xs font-bold px-2 py-0.5 rounded">POST</span>
+                        <code class="font-semibold">/payments/midtrans-webhook</code>
+                        <span
+                            class="bg-slate-100 text-slate-600 text-xs font-medium px-2 py-0.5 rounded ml-auto">Midtrans
+                            Signed</span>
+                    </div>
+                    <div class="p-5">
+                        <p class="text-slate-600 text-sm mb-3">Receives payment status notifications from Midtrans. The
+                            SHA512 signature in the payload is verified before updating order status. This endpoint
+                            should not be called manually.</p>
+                        <div class="bg-amber-50 border border-amber-200 rounded p-3 text-xs text-amber-800">
+                            ⚠ Midtrans sends this callback. Return <strong>200 OK</strong> even on internal errors to
+                            prevent retries, except on signature validation failure.
+                        </div>
+                        <p class="text-xs text-slate-400 mt-2">Returns: <code>200</code> · Errors: <code>400</code> (bad
+                            signature)</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ── REVIEWS ── -->
+            <section id="ep-reviews" class="mb-16 pt-8 border-t border-slate-200">
+                <h2 class="text-2xl font-bold text-slate-900 mb-4">Reviews &amp; Ratings</h2>
+                <p class="text-slate-600 mb-6 text-sm">Reviews are protected by a "verified purchase" constraint — users
+                    can only review products from a completed order they own.</p>
+
+                <div class="grid md:grid-cols-2 gap-4">
+                    <div class="endpoint-card bg-white border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="flex items-center gap-3 px-5 py-3 bg-slate-50 border-b border-slate-200">
+                            <span class="method-get text-xs font-bold px-2 py-0.5 rounded">GET</span>
+                            <code class="font-semibold text-sm">/products/{id}/reviews</code>
+                            <span class="badge-public text-xs font-medium px-2 py-0.5 rounded ml-auto">Public</span>
+                        </div>
+                        <div class="p-4">
+                            <p class="text-slate-600 text-sm mb-2">Paginated reviews for a product.</p>
+                            <p class="text-xs text-slate-500 mb-2">Query: <code>?page=1&amp;limit=10</code> (max limit:
+                                50)</p>
+                            <div class="code-block rounded p-3 text-xs">
+                                <pre><code>{
+  <span class="n">"data"</span>: [{ <span class="n">"rating"</span>: <span class="v">5</span>, <span class="n">"comment"</span>: <span class="s">"Great!"</span> }],
+  <span class="n">"meta"</span>: { <span class="n">"page"</span>: <span class="v">1</span>, <span class="n">"limit"</span>: <span class="v">10</span>, <span class="n">"total"</span>: <span class="v">42</span> }
+}</code></pre>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-2">Returns: <code>200</code> · Errors: <code>400</code>
+                            </p>
+                        </div>
+                    </div>
+                    <div class="endpoint-card bg-white border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="flex items-center gap-3 px-5 py-3 bg-slate-50 border-b border-slate-200">
+                            <span class="method-post text-xs font-bold px-2 py-0.5 rounded">POST</span>
+                            <code class="font-semibold text-sm">/reviews</code>
+                            <span class="badge-auth text-xs font-medium px-2 py-0.5 rounded ml-auto">🔐 Auth</span>
+                        </div>
+                        <div class="p-4">
+                            <p class="text-slate-600 text-sm mb-2">Submit a review. Verified purchase is enforced at DB
+                                level.</p>
+                            <div class="code-block rounded p-3 text-xs">
+                                <pre><code>{
+  <span class="n">"product_id"</span>: <span class="s">"uuid"</span>,
+  <span class="n">"order_id"</span>:   <span class="v">2048</span>,
+  <span class="n">"rating"</span>:     <span class="v">5</span>,
+  <span class="n">"comment"</span>:    <span class="s">"Exceptional quality!"</span>
+}</code></pre>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-2">Returns: <code>201</code> · Errors: <code>400</code>
+                                <code>401</code> <code>409</code></p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- FOOTER -->
+        <footer class="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-400">
+            © 2026 ZAZA E-Commerce API &mdash; All responses are <strong>JSON only</strong> &mdash; HTTP status codes
+            via headers
+        </footer>
+    </main>
+
+    <script>
+        const main = document.getElementById('main');
+        const sections = document.querySelectorAll('section');
+        const links = document.querySelectorAll('.nav-link');
+
+        main.addEventListener('scroll', () => {
+            let current = '';
+            sections.forEach(s => { if (main.scrollTop >= s.offsetTop - 80) current = s.id; });
+            links.forEach(l => {
+                l.classList.remove('active-link');
+                if (l.getAttribute('href') === '#' + current) l.classList.add('active-link');
+            });
+        });
+
+        links.forEach(a => {
+            a.addEventListener('click', e => {
+                e.preventDefault();
+                const t = document.getElementById(a.getAttribute('href').slice(1));
+                if (t) main.scrollTo({ top: t.offsetTop - 24, behavior: 'smooth' });
+            });
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,85 @@
+============================================================
+DOKUMENTASI ENDPOINT CART - ZAZA E-COMMERCE (FASE 2.1)
+============================================================
+Base URL: http://localhost:8081
+Storage: Redis Hash (Key: cart:{user_id})
+Auth: Bearer Token (Wajib di Header)
+
+============================================================
+1. TAMBAH / UPDATE KERANJANG
+============================================================
+Endpoint: POST /api/v1/cart
+Deskripsi: Menambah produk ke keranjang atau menambah jumlahnya (increment) 
+           jika produk sudah ada.
+Auth: Required (Bearer Token)
+
+Request Body (JSON):
+{
+  "product_id": "uuid-produk-lo-disini",
+  "quantity": 1
+}
+
+Respon Sukses (200 OK):
+{
+  "status": 200,
+  "message": "Berhasil menambahkan ke keranjang",
+  "data": null
+}
+
+Respon Gagal (422 Unprocessable Entity):
+{
+  "status": 422,
+  "message": "stok tidak mencukupi",
+  "data": null
+}
+
+============================================================
+2. LIHAT ISI KERANJANG (REAL-TIME CALCULATION)
+============================================================
+Endpoint: GET /api/v1/cart
+Deskripsi: Mengambil semua item, total harga, dan total berat belanjaan.
+Auth: Required (Bearer Token)
+
+Respon Sukses (200 OK):
+{
+  "status": 200,
+  "message": "Data keranjang berhasil diambil",
+  "data": {
+    "items": [
+      {
+        "product_id": "uuid-123",
+        "name": "Mechanical Keyboard",
+        "price": 500000,
+        "quantity": 1,
+        "weight": 800,
+        "updated_at": "2026-02-26T17:00:00Z"
+      }
+    ],
+    "total_price": 500000,
+    "total_weight": 800
+  }
+}
+
+============================================================
+3. HAPUS ITEM DARI KERANJANG
+============================================================
+Endpoint: DELETE /api/v1/cart/{product_id}
+Deskripsi: Menghapus satu jenis produk sepenuhnya dari keranjang.
+Auth: Required (Bearer Token)
+
+URL Parameter: 
+- product_id (string/uuid)
+
+Respon Sukses (200 OK):
+{
+  "status": 200,
+  "message": "Item berhasil dihapus",
+  "data": null
+}
+
+============================================================
+CATATAN TEKNIS:
+1. Satuan berat adalah Gram (Penting untuk RajaOngkir).
+2. Data di Redis expired dalam 30 hari secara otomatis.
+3. UserID diambil otomatis dari JWT Token (Context).
+============================================================

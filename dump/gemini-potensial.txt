@@ -1,0 +1,44 @@
+# Temuan Audit Keamanan: Go E-Commerce API & Frontend Next.js
+
+## 1. Kerentanan Backend (Go API)
+
+### [VULN-001] Kebingungan Algoritma Penandatanganan JWT (JWT Signing Algorithm Confusion)
+- **Lokasi**: `internal/pkg/jwt/jwt.go` (Fungsi: `ValidateToken`)
+- **Dampak**: Tinggi. Penyerang berpotensi melewati autentikasi dengan mengubah header `alg` menjadi `none` atau menggunakan kunci publik untuk menandatangani token dengan algoritma `HMAC`.
+- **Deskripsi**: Fungsi `jwt.ParseWithClaims` tidak memverifikasi apakah algoritma penandatanganan sesuai dengan yang diharapkan (`HS256`).
+
+### [VULN-002] Konfigurasi CORS yang Terlalu Permisif
+- **Lokasi**: `internal/middleware/cors.go`
+- **Dampak**: Sedang. Merefleksikan header `Origin` dari request tanpa whitelist, terutama dengan `Access-Control-Allow-Credentials: true`, dapat mengizinkan permintaan lintas-asal (cross-origin) yang tidak sah untuk mengakses data sensitif pengguna.
+
+### [VULN-003] Kelemahan Implementasi Rate Limiter
+- **Lokasi**: `internal/middleware/rate_limit.go`
+- **Dampak**: Sedang. 
+  - Middleware menggunakan `r.RemoteAddr`, yang mungkin merupakan IP proxy di lingkungan produksi, berpotensi membatasi semua pengguna secara bersamaan atau memungkinkan pembatasan dilewati.
+  - Implementasi bersifat *in-memory*, sehingga tidak konsisten jika dijalankan di banyak instance server.
+
+### [VULN-004] HSTS (HTTP Strict Transport Security) Dinonaktifkan
+- **Lokasi**: `internal/middleware/security_headers.go`
+- **Dampak**: Rendah/Sedang. HSTS dikomentari (disabled), membiarkan aplikasi rentan terhadap serangan *SSL stripping* di lingkungan produksi.
+
+---
+
+## 2. Kerentanan Frontend (Next.js)
+
+### [VULN-005] Penyimpanan JWT Tidak Aman (Risiko XSS)
+- **Lokasi**: `zaza-test-client/src/context/AuthContext.tsx`
+- **Dampak**: Tinggi. Menyimpan JWT di `localStorage` membuatnya dapat diakses oleh skrip apa pun yang berjalan di halaman tersebut, termasuk skrip berbahaya dari serangan XSS.
+- **Rekomendasi**: Gunakan cookie dengan flag `Secure`, `HttpOnly`, dan `SameSite=Strict` untuk penyimpanan token.
+
+### [VULN-006] Hardcoded API Endpoints
+- **Lokasi**: Beberapa file (contoh: `CheckoutPage.tsx`, `CartContext.tsx`)
+- **Dampak**: Rendah. URL `http://localhost:8080` yang ditulis langsung (*hardcoded*) adalah risiko konfigurasi dan dapat menyebabkan komunikasi yang tidak aman jika tidak dikelola dengan benar untuk lingkungan produksi.
+
+---
+
+## 3. Temuan Positif (Kekuatan Keamanan)
+- **Perlindungan Brute Force**: Diimplementasikan pada endpoint login dengan sistem penguncian (lockout) menggunakan Redis.
+- **Pencegahan Enumerasi Email**: Endpoint Lupa Password mengembalikan pesan sukses generik untuk mencegah penyerang menebak email yang terdaftar.
+- **Pencegahan SQL Injection**: Menggunakan *parameterized queries* dan GORM secara konsisten di seluruh repositori.
+- **Keamanan Webhook**: Verifikasi tanda tangan (signature verification) untuk webhook Midtrans sudah ada di `payment_usecase.go`.
+- **Tidak Ada XSS Langsung**: Tidak ditemukan penggunaan `dangerouslySetInnerHTML` pada komponen frontend yang dianalisis.

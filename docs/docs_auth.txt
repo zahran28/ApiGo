@@ -1,0 +1,121 @@
+DOKUMENTASI ENDPOINT AUTH - ZAZA E-COMMERCE
+Base URL: http://localhost:8081
+
+============================================================
+1. REGISTER CUSTOMER (PUBLIC)
+============================================================
+Judul: Registrasi Akun Manual
+Deskripsi: Mendaftarkan akun baru dengan role default 'customer'.
+Cara Panggil: POST /api/auth/register
+Request Body (JSON):
+{
+  "name": "Nama User",
+  "email": "user@example.com",
+  "password": "password123"
+}
+Respon Baik (201 Created):
+{ "message": "Registrasi berhasil" }
+Respon Buruk (400 Bad Request):
+{ "error": "Email sudah digunakan" }
+
+============================================================
+2. LOGIN MANUAL (PUBLIC)
+============================================================
+Judul: Login Email & Password
+Deskripsi: Masuk ke sistem untuk mendapatkan Access & Refresh Token.
+Cara Panggil: POST /api/auth/login
+Request Body (JSON):
+{
+  "email": "user@example.com",
+  "password": "password123"
+}
+Respon Baik (200 OK):
+{
+  "access_token": "eyJhbG...",
+  "refresh_token": "def456...",
+  "expires_in": 900
+}
+Respon Buruk (401 Unauthorized):
+{ "error": "Email atau password salah" }
+
+============================================================
+3. GOOGLE LOGIN (PUBLIC)
+============================================================
+Judul: Login via Google OAuth
+Deskripsi: Login menggunakan ID Token Google. Auto-register jika email baru.
+Cara Panggil: POST /api/auth/google
+Request Body (JSON):
+{ "id_token": "TOKEN_DARI_GOOGLE" }
+Respon Baik (200 OK):
+{ "access_token": "...", "refresh_token": "..." }
+Respon Buruk (400 Bad Request):
+{ "error": "Token google tidak valid" }
+
+============================================================
+4. FORGOT PASSWORD (PUBLIC)
+============================================================
+Judul: Lupa Password (Kirim OTP)
+Deskripsi: Kirim OTP 6 digit ke email (Khusus Admin/Staff).
+Cara Panggil: POST /api/auth/forgot-password
+Request Body (JSON):
+{ "email": "admin@zaza.com" }
+Respon Baik (200 OK):
+{ "message": "Kode OTP telah dikirim ke email" }
+Respon Buruk (400 Bad Request):
+{ "error": "Pembeli harus login menggunakan akun Google" }
+
+============================================================
+5. RESET PASSWORD (PUBLIC)
+============================================================
+Judul: Verifikasi OTP & Ganti Password
+Deskripsi: Mengganti password lama dengan password baru menggunakan OTP.
+Cara Panggil: POST /api/auth/reset-password
+Request Body (JSON):
+{
+  "email": "admin@zaza.com",
+  "otp": "123456",
+  "new_password": "passwordBaru789"
+}
+Respon Baik (200 OK):
+{ "message": "Password berhasil diperbarui" }
+Respon Buruk (400 Bad Request):
+{ "error": "Kode OTP salah atau kadaluarsa" }
+
+============================================================
+6. REGISTER STAFF (ADMIN ONLY)
+============================================================
+Judul: Pendaftaran Akun Staff
+Deskripsi: Admin mendaftarkan staff baru. Memerlukan Token Admin.
+Cara Panggil: POST /api/auth/staff/register
+Header: Authorization: Bearer <ADMIN_TOKEN>
+Request Body (JSON):
+{
+  "name": "Staff Name",
+  "email": "staff@zaza.com",
+  "password": "passwordStaff"
+}
+Respon Baik (201 Created):
+{ "message": "Akun Staff berhasil dibuat" }
+Respon Buruk (403 Forbidden):
+{ "error": "Akses ditolak: Hanya Admin" }
+
+============================================================
+7. LOGOUT (PROTECTED)
+============================================================
+Judul: Keluar dari Sistem
+Deskripsi: Menghapus session dan blacklist access token.
+Cara Panggil: POST /api/auth/logout
+Header: Authorization: Bearer <TOKEN>
+Respon Baik (200 OK):
+{ "message": "Berhasil logout" }
+
+============================================================
+8. REFRESH TOKEN (PUBLIC)
+============================================================
+Judul: Perbarui Access Token
+Deskripsi: Mendapatkan access token baru menggunakan refresh token.
+Cara Panggil: POST /api/auth/refresh
+Request Body (JSON):
+{ "refresh_token": "TOKEN_REFRESH" }
+Respon Baik (200 OK):
+{ "access_token": "...", "refresh_token": "..." }

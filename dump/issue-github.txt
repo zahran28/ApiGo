@@ -1,0 +1,93 @@
+Laporan Audit Keamanan untuk API Go dan Frontend Next.js
+==================================================
+
+Tanggal: 22 Maret 2026
+Diaudit oleh: GitHub Copilot
+
+Laporan ini mengidentifikasi potensi kerentanan keamanan dan bug yang dapat menyebabkan kebocoran data dalam aplikasi.
+
+MASALAH TINGKAT KEAMANAN TINGGI
+====================
+
+1. **Variabel Lingkungan Terpapar (.env dikomit)**
+   - Lokasi: c:\Users\MSI CYBORG\Desktop\labs\API-v1\.env
+   - Masalah: File .env yang berisi konfigurasi sensitif (kredensial database, rahasia JWT, kata sandi SMTP, kunci API) dikomit ke repositori.
+   - Risiko: Rahasia dapat diakses publik jika repositori dibagikan atau di-push ke GitHub.
+   - Rekomendasi:
+     - Tambahkan .env ke .gitignore segera.
+     - Gunakan .env.example sebagai template.
+     - Putar semua rahasia yang terpapar.
+     - Implementasikan manajemen rahasia yang tepat (misalnya, variabel lingkungan di produksi).
+
+2. **.gitignore Hilang di Proyek Go**
+   - Lokasi: c:\Users\MSI CYBORG\Desktop\labs\API-v1\
+   - Masalah: Tidak ada file .gitignore, memungkinkan file sensitif seperti .env dikomit.
+   - Risiko: Komit tidak sengaja dari rahasia dan artefak build.
+   - Rekomendasi: Buat .gitignore dengan pengecualian standar Go (.env, vendor/, dll.).
+
+3. **Penyimpanan Sisi Klien Tidak Aman (localStorage)**
+   - Lokasi: c:\Users\MSI CYBORG\Desktop\labs\API-v1\zaza-test-client\src\context\AuthContext.tsx
+   - Masalah: Token JWT dan data pengguna disimpan di localStorage, yang rentan terhadap serangan XSS.
+   - Risiko: Jika kerentanan XSS ada, penyerang dapat mencuri token dan meniru pengguna.
+   - Rekomendasi:
+     - Gunakan cookie httpOnly, aman untuk token.
+     - Simpan hanya data non-sensitif di localStorage.
+     - Implementasikan manajemen sesi yang tepat.
+
+4. **Penyimpanan Otentikasi Tidak Konsisten**
+   - Lokasi: Rute API mengatur cookie, tetapi AuthContext menggunakan localStorage.
+   - Masalah: Mekanisme penyimpanan ganda menciptakan kebingungan dan celah keamanan potensial.
+   - Risiko: Status auth tidak konsisten, potensi bypass.
+   - Rekomendasi: Standarisasi pada cookie aman untuk validasi sisi server.
+
+5. **Rahasia JWT Default**
+   - Lokasi: c:\Users\MSI CYBORG\Desktop\labs\API-v1\internal\config\config.go (baris 58)
+   - Masalah: JWT_SECRET default ke "default-secret" jika tidak diatur.
+   - Risiko: Rahasia lemah atau dapat diprediksi memungkinkan pemalsuan token.
+   - Rekomendasi: Wajibkan JWT_SECRET diatur, gagal startup jika hilang.
+
+MASALAH TINGKAT KEAMANAN SEDANG
+======================
+
+6. **Konfigurasi CORS Hilang**
+   - Lokasi: c:\Users\MSI CYBORG\Desktop\labs\API-v1\internal\bootstrap\router.go
+   - Masalah: Tidak ada header CORS dikonfigurasi di API Go.
+   - Risiko: Potensi masalah terkait CORS di produksi jika frontend dan API di domain berbeda.
+   - Rekomendasi: Konfigurasikan middleware CORS dengan origin yang sesuai.
+
+7. **Data Pengguna di Cookie**
+   - Lokasi: c:\Users\MSI CYBORG\Desktop\labs\API-v1\zaza-test-client\src\app\api\auth\session\route.ts
+   - Masalah: Menyimpan email pengguna, nama, peran, ID di cookie (bahkan jika httpOnly).
+   - Risiko: Jika cookie dikompromikan, semua data pengguna terpapar.
+   - Rekomendasi: Simpan hanya token di cookie, ambil data pengguna dari API di setiap permintaan.
+
+MASALAH TINGKAT KEAMANAN RENDAH
+===================
+
+8. **Potensi Pengungkapan Informasi di Health Check**
+   - Lokasi: c:\Users\MSI CYBORG\Desktop\labs\API-v1\internal\bootstrap\router.go (baris 32-42)
+   - Masalah: Endpoint /health mengekspos info versi dan lingkungan.
+   - Risiko: Pengungkapan informasi tentang sistem.
+   - Rekomendasi: Minimalkan informasi yang diekspos di health check.
+
+TEMUAN POSITIF
+=================
+
+- Hashing kata sandi menggunakan bcrypt dengan biaya 12 (aman).
+- Query SQL menggunakan prepared statements (tidak ada SQL injection).
+- Tidak ada penggunaan dangerouslySetInnerHTML atau innerHTML (tidak ada XSS dari injeksi HTML).
+- Penegakan HTTPS di cookie saat di produksi.
+- Validasi input yang tepat di handler.
+
+REKOMENDASI
+===============
+
+1. Segera hapus .env dari repositori dan tambahkan ke .gitignore.
+2. Implementasikan manajemen rahasia yang tepat.
+3. Migrasikan otentikasi ke cookie aman saja.
+4. Tambahkan konfigurasi CORS untuk produksi.
+5. Lakukan penilaian kerentanan XSS.
+6. Implementasikan header keamanan (CSP, HSTS, dll.).
+7. Audit keamanan reguler dan pembaruan dependensi.
+
+Laporan ini tidak menyeluruh. Pertimbangkan audit keamanan profesional untuk sistem produksi.

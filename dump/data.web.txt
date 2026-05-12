@@ -1,0 +1,35 @@
+https://store.liverpoolfc.com/row
+https://store.fcbarcelona.com/en-id?country=ID
+https://shop.realmadrid.com/en
+https://arsenaldirect.arsenal.com/
+https://store.manutd.com/en
+https://shop.mancity.com/en/home/
+https://persibstore.id/
+https://fcbayern.com/store/en-zz
+https://www.adidas.com.sg/
+https://www.nike.com/sg/
+https://www.reebok.com/?srsltid=AfmBOorEo82xeLx2_rbw7ls_QGquTOAGO2-OuixL9l92bAW-4mndtS0P
+https://www.eigeradventure.com/
+https://sgp.mizuno.com/
+https://www.ortuseight.com/sg
+www.crocs.com.sg/?srsltid=AfmBOoryWzKp_QPQKvaQXz0BoKE_xHWhTKfTP9gRG4ld_X859M-uJD1H
+https://sg.puma.com/sg/en/home
+
+
+Login ke resend.com/webhooks → buat webhook baru
+Set URL: https://yourdomain.com/api/v1/webhooks/resend
+Copy Signing Secret → paste ke .env sebagai RESEND_WEBHOOK_SECRET
+Pilih events: email.sent, email.delivered, email.bounced, email.complained
+
+- pembayaran belom selesai tiba tiba token habis dan harus login lagi dan order dianggap selesai tampa melalui pembayaran. ketika login kembali barang masih berada di bag tetapi status sudah order tanpa melalui pembayaran, setelah itu barang di bag tidak bida di hapus DELETE
+	http://localhost:8081/api/v1/cart/33333333-3333-3333-3333-333333333333:XL
+Status
+403
+Forbidden
+VersionHTTP/1.1
+Transferred819 B (108 B size)
+Referrer Policystrict-origin-when-cross-origin
+Request PriorityHighest
+DNS ResolutionSystem
+error	{ code: "CART_LOCKED", message: "Items cannot be removed during checkout shipping/payment stage" }
+- ketika pembayaran tiba tiba user ingin check kembali emailnya sudah benar atau masih salah kemabliha ke tahap shiping dan deliveri dan menghasilkan barang hilang dari keranjang

@@ -1,0 +1,236 @@
+================================================================================
+RINGKASAN AUDIT KEAMANAN (INFORMASI SAJA — TIDAK ADA EKSEKUSI / EKSPLOITASI)
+Proyek: API Go (zaza) + Frontend Next.js (zaza-test-client)
+Tanggal kumpul info: 2025-03-22
+================================================================================
+
+CATATAN METODOLOGI
+- Hanya review statis kode dan konfigurasi; tidak menjalankan serangan, scan jaringan, atau brute force.
+- Temuan berikut bersifat "potensial" hingga diverifikasi dengan tes runtime, traffic nyata, dan kebijakan deployment.
+- Jangan commit file .env atau .env.local ke repositori publik.
+
+--------------------------------------------------------------------------------
+A. BACKEND (Go)
+--------------------------------------------------------------------------------
+
+1) CORS — Refleksi Origin + Credentials (TINGGI)
+   Lokasi: internal/middleware/cors.go
+   - Header Access-Control-Allow-Origin di-set ke nilai Origin request apa pun (bukan allowlist).
+   - Access-Control-Allow-Credentials: true.
+   Risiko: Pola ini memungkinkan situs jahat memicu permintaan cross-origin dengan kredensial dari browser korban jika kombinasi lain (cookie, auth) tidak ketat. Best practice: allowlist origin yang eksplisit, jangan mirror sembarang Origin.
+
+2) Rate limiting — IP & bypass localhost (SEDANG)
+   Lokasi: internal/middleware/rate_limit.go
+   - IP mengambil r.RemoteAddr saja; di belakang reverse proxy/load balancer IP asli sering salah kecuali di-set dari X-Forwarded-For dengan trust yang tepat.
+   - Request dari 127.0.0.1 / [::1] melewati limit sepenuhnya (bisa dimanfaatkan jika attacker bisa memicu traffic lewat loopback atau salah konfigurasi proxy).
+   - Algoritme sangat sederhana; tidak memakai token bucket penuh seperti komentar (klien baru tidak terhitung sama seperti yang sudah ada).
+
+3) Swagger UI terbuka (SEDANG — informasi)
+   Lokasi: internal/bootstrap/router.go (rute /swagger/*)
+   - Dokumentasi API dapat diakses pengguna yang mencapai server; mempercepat reconnaissance.
+   - Disarankan: nonaktifkan di production atau lindungi dengan auth/network.
+
+4) Health endpoint membocorkan env (RENDAH–SEDANG)
+   Lokasi: internal/bootstrap/router.go (GET /health)
+   - Field "env" mengembalikan cfg.AppEnv; membantu attacker membedakan staging vs production.
+
+5) Midtrans — kebocoran informasi pada gagal verifikasi tanda tangan (SEDANG)
+   Lokasi: internal/pkg/midtrans/client.go VerifySignature
+   - Pesan error membandingkan signature yang diharapkan vs yang diterima; dapat membantu attacker membedakan payload (tidak seharusnya mengekspos expected signature ke klien).
+
+6) Potensi bug konteks JWT — key tidak konsisten (KRITIS / fungsional + implikasi keamanan)
+   Lokasi:
+   - internal/middleware/auth_jwt.go menyimpan user ID dengan middleware.UserIDKey (tipe ContextKey, nilai "user_id").
+   - internal/handler/http/order_handler.go, address_handler.go, review_handler.go memakai r.Context().Value("userID") (string literal berbeda).
+   Di Go, key context harus identik: nilai "userID" tidak sama dengan UserIDKey. Dampak yang terlihat: ok == false → selalu Unauthorized untuk handler-handler tersebut, atau jika ada perbaikan parsial, risiko salah mengambil identitas. Perlu verifikasi runtime; ini harus diseragamkan ke middleware.UserIDKey.
+
+7) Webhook Midtrans (SETELAH VERIFIKASI — positif)
+   Lokasi: internal/usecase/payment_usecase.go, internal/handler/http/payment_handler.go
+   - Ada verifikasi signature sebelum update status pesanan. Tetap pastikan endpoint hanya dipanggil dari Midtrans dan monitor replay (sesuai dokumentasi Midtrans).
+
+8) Keranjang tamu — X-Guest-Session dikontrol klien (SEDANG)
+   Lokasi: internal/module/cart/handler.go
+   - Session tamu memakai header X-Guest-Session tanpa bukti kriptografis di sisi server; jika ID tidak cukup entropi atau mudah ditebak, bisa ada risiko akses keranjang orang lain.
+
+9) Password hashing & login (catatan positif)
+   Lokasi: internal/module/auth/service.go
+   - Lockout setelah percobaan gagal, Google token divalidasi dengan idtoken.Validate, forgot password membatasi customer — pola yang wajar.
+
+10) Admin produk — role pegawai (bisnis / least privilege)
+    Lokasi: internal/module/product/routes.go
+    - RoleMiddleware("admin", "pegawai") untuk CRUD admin; pastikan ini sesuai kebijakan (pegawai bisa mengubah katalog).
+
+--------------------------------------------------------------------------------
+B. FRONTEND (Next.js)
+--------------------------------------------------------------------------------
+
+1) Route Handler /api/auth/session — tanpa verifikasi token di server Next (TINGGI)
+   Lokasi: zaza-test-client/src/app/api/auth/session/route.ts
+   - POST menerima JSON { token, user } dari body dan menulis cookie httpOnly tanpa memverifikasi JWT terhadap server secret atau memanggil API backend untuk validasi.
+   - Dampak: siapa pun yang bisa memanggil endpoint ini bisa mengisi cookie zaza_role, zaza_token, dll. Middleware Next (middleware.ts) memakai cookie untuk redirect berbasis role — bypass UI "admin/staff" tanpa token backend yang valid (API Go tetap menolak jika token palsu, tetapi UX dan setiap logika sisi klien yang percaya cookie salah).
+
+2) Middleware Next — otorisasi hanya berdasarkan cookie (SEDANG)
+   Lokasi: zaza-test-client/middleware.ts dan zaza-test-client/src/middleware.ts (duplikat — perlu satu sumber kebenaran)
+   - Tidak ada validasi JWT di edge; hanya keberadaan token dan string role. Ini bukan pengganti otorisasi server.
+
+3) Token & user di localStorage (SEDANG — XSS)
+   Lokasi: zaza-test-client/src/context/AuthContext.tsx
+   - zaza_token dan zaza_user disimpan di localStorage; rentan jika ada XSS di domain yang sama.
+
+4) Login page — decode JWT di klien (RENDAH)
+   Lokasi: zaza-test-client/src/app/login/page.tsx
+   - Payload JWT di-parse untuk role; name di-hardcode 'User'; tidak memvalidasi signature di browser (wajar; signature harus di server). Cookie session route harus disetel hanya setelah verifikasi backend.
+
+5) Rewrite Next — exposure konfigurasi (RENDAH)
+   Lokasi: zaza-test-client/next.config.ts
+   - NEXT_PUBLIC_* terbuka ke bundle; pastikan tidak ada secret di variabel public.
+
+6) File .env.local terdaftar di workspace (operasional)
+   - Pastikan tidak ter-commit; gunakan .gitignore dan secret manager di production.
+
+--------------------------------------------------------------------------------
+C. REKOMENDASI PRIORITAS (RINGKAS)
+--------------------------------------------------------------------------------
+1. Perbaiki CORS: allowlist origin, tidak mirror Origin arbitrer dengan credentials.
+2. Session Next: set cookie hanya setelah backend memvalidasi login (mis. server action/route handler memanggil API backend dan memverifikasi respons, atau gunakan session server-side).
+3. Seragamkan context key JWT di semua handler Go (middleware.UserIDKey).
+4. Hapus atau samarkan detail signature dari error Midtrans ke klien.
+5. Tinjau rate limit + IP di belakang proxy; hati-hati bypass localhost.
+6. Kurangi paparan Swagger dan metadata /health di production.
+7. Duplikasi middleware.ts: satu file yang dipakai Next.js agar tidak drift.
+
+================================================================================
+AKHIR DOKUMEN
+================================================================================
+
+
+Kamu adalah senior security engineer dan enterprise software architect. 
+Lakukan audit menyeluruh pada seluruh codebase project ini (backend Go + frontend).
+
+Analisis mencakup 4 area utama:
+
+---
+
+## 1. SECURITY AUDIT — Backend (Go) & Frontend
+
+### Backend Go:
+- Periksa semua endpoint: apakah ada yang tidak terproteksi JWT/auth middleware
+- Cek SQL query: ada raw string concat yang rentan SQL injection?
+- Validasi input: apakah semua request body divalidasi sebelum diproses?
+- JWT: apakah secret disimpan di env? apakah refresh token rotation diimplementasi?
+- Rate limiting: apakah endpoint sensitif (login, register, OTP, payment) sudah dilindungi?
+- CORS: apakah origin sudah di-whitelist atau masih wildcard `*`?
+- Error handling: apakah stack trace / detail internal error bocor ke response?
+- File upload: apakah ada validasi tipe file, ukuran, dan path traversal?
+- Dependency: scan go.mod untuk dependency yang outdated atau memiliki CVE diketahui
+- Secrets: apakah ada hardcoded credential, API key, atau token di dalam kode?
+- Password storage: apakah menggunakan bcrypt dengan cost >= 12?
+- IDOR: apakah resource ownership divalidasi (user hanya bisa akses data miliknya)?
+
+### Frontend:
+- XSS: apakah ada innerHTML, dangerouslySetInnerHTML tanpa sanitasi?
+- Sensitive data: apakah token/secret disimpan di localStorage (harusnya httpOnly cookie)?
+- API URL: apakah base URL dan key hardcoded di frontend?
+- CSRF: apakah ada proteksi untuk form submission?
+- Open redirect: apakah ada redirect yang menggunakan parameter dari user input?
+- Dependency: periksa package.json untuk package dengan known vulnerability
+
+---
+
+## 2. FITUR YANG BELUM SELESAI (incomplete implementation)
+
+Telusuri seluruh codebase dan identifikasi:
+- Fungsi/handler yang ada tapi mengembalikan `nil`, `TODO`, `not implemented`, atau response kosong
+- Route yang sudah didefinisikan tapi handler-nya belum ada logic
+- Interface method yang sudah dideklarasikan tapi implementasinya stub/empty
+- File yang ada tapi belum di-wire ke main.go atau router
+- Usecase/repository yang belum dibuatkan unit test sama sekali
+- Komponen frontend yang masih hardcoded dummy data (bukan dari API)
+- Form atau tombol yang belum ada handler-nya
+
+---
+
+## 3. FITUR YANG KURANG UNTUK STANDAR ENTERPRISE E-COMMERCE
+
+Bandingkan codebase ini dengan standar enterprise e-commerce platform. 
+Identifikasi fitur atau aspek yang belum ada atau belum memadai:
+
+### Core:
+- Multi-currency & internasionalisasi (i18n)
+- Audit trail / activity log untuk setiap aksi user dan admin
+- Role-based access control (RBAC) yang granular
+- Soft delete pada semua entitas penting
+- Pagination, filtering, dan sorting yang konsisten di semua list endpoint
+
+### Payment & Order:
+- Idempotency key pada payment endpoint (mencegah double charge)
+- Webhook signature verification dari payment gateway
+- Order state machine yang eksplisit dan terdokumentasi
+- Refund & dispute flow
+- Laporan keuangan / reconciliation
+
+### Security & Compliance:
+- PII data encryption at rest
+- GDPR / data deletion request flow
+- Login history & session management
+- 2FA / MFA support
+- IP whitelist untuk admin panel
+
+### Observability:
+- Structured logging dengan request ID di setiap log entry
+- Distributed tracing (OpenTelemetry)
+- Health check endpoint dengan detail dependency status
+- Alerting otomatis saat error rate meningkat
+
+### Reliability:
+- Graceful shutdown
+- Retry + exponential backoff untuk call ke external service
+- Circuit breaker pattern
+- Database migration versioning yang proper
+- Background job / worker queue untuk task async
+
+---
+
+## 4. FORMAT OUTPUT
+
+Setelah analisis selesai, tulis hasil lengkap ke file `za.txt` **mulai dari baris 110**.
+
+Gunakan format Markdown terstruktur seperti ini:
+```markdown
+## [AUDIT] Security, Feature Completeness & Enterprise Readiness
+Tanggal: {tanggal hari ini}
+
+---
+
+### 🔴 SECURITY ISSUES
+#### Backend
+| No | File | Isu | Severity | Rekomendasi |
+|----|------|-----|----------|-------------|
+| 1  | ...  | ... | HIGH     | ...         |
+
+#### Frontend
+| No | File | Isu | Severity | Rekomendasi |
+|----|------|-----|----------|-------------|
+
+---
+
+### 🟡 FITUR BELUM SELESAI
+| No | File/Module | Deskripsi | Status |
+|----|-------------|-----------|--------|
+
+---
+
+### 🔵 MISSING ENTERPRISE FEATURES
+| No | Kategori | Fitur | Prioritas | Estimasi Effort |
+|----|----------|-------|-----------|-----------------|
+
+---
+
+### ✅ SUMMARY
+- Total security issue ditemukan: X (Critical: X, High: X, Medium: X, Low: X)
+- Total fitur belum selesai: X
+- Total missing enterprise feature: X
+- Rekomendasi prioritas utama: ...
+```
+
+Pastikan tidak ada bagian yang dilewati. Jika file za.txt belum ada, buat file baru. 

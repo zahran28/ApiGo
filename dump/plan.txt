@@ -1,0 +1,187 @@
+# E-Commerce ZAZA - Operational Dashboard Plan
+
+Tujuan: Membuat dashboard sentralistik untuk mengatur seluruh operasional e-commerce ZAZA dengan pemisahan hak akses antara Admin (Pemilik/Manajer) dan Karyawan (Operasional/Staf).
+
+## 1. Pembagian Peran & Hak Akses
+
+A. Admin (Pemilik Toko / Manajer)
+Fitur Utama: Kendali penuh atas toko, finansial, dan pengguna.
+- Boleh mengakses semua halaman di `/admin/*` dan `/staff/*`.
+- Boleh mengelola Karyawan dan pelanggan.
+- Boleh mengubah pengaturan sistem (Toko, Kurir, Pembayaran).
+- Boleh melihat laporan pendapatan/finansial secara bebas.
+
+B. Karyawan (Staf Gudang / Customer Service)
+Fitur Utama: Fokus pada kelancaran pesanan, stok, dan membalas chat.
+- Hanya boleh mengakses halaman di `/staff/*`. Akses ke `/admin/*` akan diblokir (Redirect/401).
+- Fokus utama: Memproses pesanan (Packing -> Shipping), membalas Live Chat, dan memantau stok barang.
+
+---
+
+## 2. Struktur Modul & Routing (Next.js App Router)
+
+Keduanya akan dibungkus oleh sebuah DashboardLayout (Sidebar di kiri, Topbar di atas).
+
+### Bagian Admin (`/admin/...`)
+1. `/admin` (Selesai/Dimodifikasi)
+   - Dashboard Summary: Menampilkan grafik pendapatan, total order, total user aktif, produk terlaris.
+2. `/admin/users`
+   - Manajemen Pengguna: Melihat daftar semua pelanggan dan manajer/staf.
+   - Admin bisa mengubah peran akun (misal: merekrut pelanggan menjadi `pegawai` atau mem-ban akun).
+3. `/admin/catalog`
+   - Manajemen Katalog Lengkap: Full CRUD Produk, Kategori, Varian Ukuran/Harga.
+   - Mengunggah banyak gambar produk (Multi-image upload).
+4. `/admin/settings`
+   - Pengaturan Toko: Modifikasi Banner (Carousel 1, 2, 3), mengatur Voucher Promo, dan mengecek koneksi Midtrans/Biteship.
+
+### Bagian Karyawan (`/staff/...`)
+1. `/staff` (Selesai/Dimodifikasi)
+   - Dashboard Operasional: Info cepat pesanan yang belum diproses, pesan otomatis peringatan jika ada stok yang < 5.
+2. `/staff/orders`
+   - Manajemen Pesanan: Tabel pemrosesan pesanan.
+   - Fitur utama: Mengubah status PAID -> PACKING -> Terbitkan Nomor Resi (Biteship) -> DELIVERY.
+3. `/staff/inventory`
+   - Manajemen Stok Gudang: Tabel khusus untuk melihat dan meng-update stok produk secara cepat (tanpa bisa mengubah harga atau menghapus produk).
+4. `/staff/chat`
+   - Customer Support: Panel WebSockets Live Chat untuk membalas semua pertanyaan pelanggan.
+5. `/staff/reviews`
+   - Ulasan Pelanggan: Karyawan dapat melihat dan membalas ulasan yang ditinggalkan pelanggan.
+
+---
+
+## 3. Rencana Desain UI/UX
+1. Sidebar Vertikal Navigasi
+   - Links akan disesuaikan berdasarkan tipe sesi (Role). Karyawan tidak akan melihat menu "Users" atau "Settings".
+2. Topbar Interaktif
+   - Terdapat lonceng Notifikasi (Pesanan baru masuk, pesan chat baru).
+   - Profil dropdown (Logout).
+3. Tabel Universal
+   - Tabel responsif lengkat dengan filter pencarian dan page numbers (Pagination) agar data order/produk tidak membuat browser macet.
+
+---
+
+## 4. Rencana Tahapan Eksekusi (Langkah Selanjutnya)
+1. Fase 1: Membuat kerangka DashboardLayout, Sidebar, dan Topbar. Menggabungkan file `/admin/page.tsx` ke dalam struktur desain baru.
+2. Fase 2: Membangun modul `/staff/orders` dan `/staff/inventory` untuk melancarkan flow fulfillment.
+3. Fase 3: Membangun modul `/admin/catalog` (Master Data Produk) dan `/admin/users`.
+4. Fase 4: Integrasi WebSockets untuk halaman `/staff/chat`.
+
+---
+
+## 5. INTEGRASI BACKEND API — SISA TASK (Belum Terlaksana)
+
+### 5A. Backend Go — Endpoint Baru yang Harus Dibuat
+
+#### Order (internal/domain/repository + internal/repository/postgres + handler)
+- [ ] `FindAll(status, limit, offset)` di OrderRepository — list semua order tanpa filter user
+- [ ] `UpdateWaybill(orderID, status, waybillID)` di OrderRepository — update status + resi sekaligus
+- [ ] `GET /api/v1/admin/orders` — handler baru di order_handler.go (admin & pegawai)
+- [ ] `PATCH /api/v1/admin/orders/:id/status` — handler update status + resi (admin & pegawai)
+
+#### User Management (internal/module/auth)
+- [ ] `GetAllUsers()` di AuthRepository — SELECT semua user dari tabel users
+- [ ] `UpdateUserRole(userID, role)` di AuthRepository — UPDATE role di tabel users
+- [ ] `GET /api/v1/admin/users` — handler di auth/handler.go
+- [ ] `PATCH /api/v1/admin/users/:id/role` — handler ubah role
+
+#### Review Admin (internal/domain/entity + repository + handler)
+- [ ] Tambah field `AdminReply *string` dan `RepliedAt *time.Time` di entity/review.go
+- [ ] Migration SQL: ALTER TABLE reviews ADD COLUMN admin_reply TEXT, ADD COLUMN replied_at TIMESTAMPTZ
+- [ ] `FindAll()` di ReviewRepository — list semua review dengan JOIN nama user & produk
+- [ ] `ReplyReview(reviewID, reply)` di ReviewRepository — UPDATE admin_reply + replied_at
+- [ ] `GET /api/v1/admin/reviews` — handler GetAllReviews
+- [ ] `POST /api/v1/admin/reviews/:id/reply` — handler ReplyReview
+
+#### Wiring Router (internal/bootstrap/router.go)
+- [ ] Register semua route admin baru di router.go dengan adminMiddleware + staffMiddleware
+
+### 5B. Frontend Next.js — Penyesuaian Endpoint
+
+#### /staff/orders/page.tsx
+- [ ] Ganti fetch `/orders` → `/admin/orders` (tampilkan semua order, bukan hanya milik user)
+- [ ] Ganti PATCH `/orders/:id/status` → `/admin/orders/:id/status`
+- [ ] Tambah tampilan: nama pelanggan, email, detail produk (product_name, size, qty)
+
+#### /staff/inventory/page.tsx
+- [ ] Pastikan format body PUT `/admin/products/:id` mengandung field `stock` yang benar
+- [ ] Tambah kolom Size Variants (dari field `attributes.sizes`) di tampilan tabel
+
+#### /admin/catalog/page.tsx
+- [ ] Tambah form dinamis Size Variants: input tambah/hapus ukuran (S/M/L, atau 38/39/40)
+  - Setiap ukuran punya stok masing-masing (misal: M=50pcs, L=20pcs)
+  - Data disimpan di field `attributes` JSONB: `{"sizes": [{"name":"M","stock":50}]}`
+- [ ] Tambah input `original_price` (harga coret) + `discount_start_at` + `discount_end_at` (flash sale)
+- [ ] Fix: pastikan `images` dikirim sebagai JSON array `[{"url":"...","alt":"..."}]`
+
+#### /admin/users/page.tsx
+- [ ] Endpoint GET `/admin/users` → list user dari backend (setelah backend dibuat)
+- [ ] Endpoint `PATCH /admin/users/:id/role` → ubah role pengguna
+
+#### /staff/reviews/page.tsx
+- [ ] Endpoint GET `/admin/reviews` → list semua review
+- [ ] Endpoint POST `/admin/reviews/:id/reply` → balas ulasan
+
+#### /admin/settings/page.tsx
+- [ ] Banners: `/admin/banners` (GET + POST) — sudah ada modul `banner` di backend!
+- [ ] Vouchers: `/admin/vouchers` (GET + POST) — sudah ada modul `voucher` di backend!
+
+### 5C. Dashboard Layout — CSS & Komponen
+
+#### Komponen Dashboard Global
+- [ ] Tambah CSS classes yang hilang: `.alert`, `.alert-error`, `.alert-success`, `.form-group`
+  `.grid-2`, `.grid-3`, `.grid-4`, `.btn-full`, `.btn-sm`, `.flex-between` di dashboard CSS
+- [ ] Pastikan DashboardLayout.css memiliki semua class yang dipakai halaman-halaman baru
+
+Saya perlu melihat dulu seluruh kondisi backend sebelum mulai integrasi, supaya tidak ada endpoint yang saya panggil tapi belum ada.
+
+Viewed service.go:1-672
+Viewed service.go:1-194
+Listed directory http
+Viewed repository.go:1-125
+Viewed order_handler.go:1-179
+Listed directory domain
+Viewed review_handler.go:1-106
+Listed directory usecase
+Ran command: `cmd /c "findstr /s /l /i /c:""PATCH /api/v1/admin/orders"" /c:""GetAllOrders"" /c:""admin.*orders"" /c:""UpdateOrderStatus"" *.go"`
+Viewed order_repository.go:1-37
+Listed directory entity
+Viewed order.go:1-64
+
+Sekarang saya punya gambaran lengkap. Saya perlu membuat **backend endpoints yang belum ada** sekaligus **memperbaiki frontend** agar semua data benar-benar nyambung. Buat plan dulu supaya transparan.
+
+Edited implementation_plan.md
+
+Rencana implementasi sudah saya buat. Sebelum eksekusi, saya perlu konfirmasi 2 hal:
+
+---
+
+### Apa yang ditemukan
+
+Setelah saya bedah seluruh backend, ada **10 endpoint yang belum ada** di Go yang perlu dibuat agar seluruh dashboard bisa benar-benar terhubung ke data nyata:
+
+| Yang Belum Ada | Kegunaannya |
+|---|---|
+| `GET /admin/orders` | Staff bisa lihat **semua** order (bukan cuma punya dia) |
+| `PATCH /admin/orders/:id/status` | Staff update PAID → PACKING → DELIVERY → DONE + isi resi |
+| `GET /admin/users` | Admin lihat semua pelanggan + karyawan |
+| `PATCH /admin/users/:id/role` | Admin upgrade/downgrade role akun |
+| `GET /admin/reviews` | Lihat semua ulasan pelanggan |
+| `POST /admin/reviews/:id/reply` | Balas ulasan dari dashboard |
+| `GET/POST /admin/banners` | Kelola banner carousel |
+| `GET/POST /admin/vouchers` | Kelola voucher promo |
+
+Sebagian besar **logika businessnya sudah ada** (repository, entity, service) — tinggal saya tambahkan handler + route baru.
+
+---
+
+### 2 Pertanyaan Sebelum Eksekusi
+
+1. **Ukuran produk (Size Variants)**: Apakah di form tambah/edit produk admin perlu ada input ukuran dinamis seperti S=30pcs, M=50pcs, L=20pcs? Data JSONB-nya sudah siap di backend.
+
+2. **Migration review**: Untuk fitur "Balas Ulasan", perlu ALTER TABLE di database. Apakah Anda ingin saya buatkan file SQL migration-nya juga?
+sekarang integrasikan seluruhnya ke api user ecomerce, data pelanggan, ubah order status, edit produk atau masukan produk lebih detail. kayak size stok dll. sehingga bisa mengotrol semua yang ada di halaman user utama
+
+
+
+
+

@@ -1,0 +1,1 @@
+ALTER TABLE user_preferences ADD COLUMN country VARCHAR(3) NOT NULL DEFAULT 'ID';

@@ -1,0 +1,35 @@
+# Antigravity Context Filter
+# Use this to exclude non-essential files from the AI's indexing.
+
+# Build/Binaries
+*.exe
+bin/
+obj/
+*.dll
+
+# Dependencies
+node_modules/
+vendor/
+
+# External/Logs
+*.log
+dump/
+data.web.txt
+file.txt
+routes.txt
+potensial.txt
+gemini-potensial.txt
+plan.txt
+order.txt
+
+# Project Config/IDEs
+.git/
+.vscode/
+.idea/
+.cursor/
+
+# Temporary/Cache
+.gemini/
+*.tmp
+tmp/
+tmp_*.go

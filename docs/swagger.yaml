@@ -1,0 +1,20 @@
+basePath: /api
+host: localhost:8080
+info:
+  contact:
+    name: Zahran Support
+    url: http://www.sasa.com/support
+  description: API Server untuk Sistem Sasa dengan Auth 9 Jam.
+  license:
+    name: Apache 2.0
+    url: http://www.apache.org/licenses/LICENSE-2.0.html
+  termsOfService: http://swagger.io/terms/
+  title: Sasa API Documentation
+  version: 1.0.0
+paths: {}
+securityDefinitions:
+  BearerAuth:
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

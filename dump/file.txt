@@ -1,0 +1,892 @@
+# Metadata
+name: ZAZA E-Commerce API — Enterprise Standard
+description: Skill enterprise-grade untuk ZAZA E-Commerce API. Wajib diterapkan di semua modul: Auth, Product, Cart, Payment.
+
+---
+
+## Overview
+
+Skill ini adalah panduan wajib untuk membangun ZAZA E-Commerce API yang siap menangani **jutaan user concurrent** dengan standar enterprise. Setiap baris kode yang dihasilkan harus mempertimbangkan: **reliability**, **scalability**, **observability**, **security**, dan **maintainability**.
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Language | Go 1.24 |
+| Framework | Fiber v2 |
+| Primary DB | PostgreSQL (via pgx driver) |
+| Document DB | MongoDB |
+| Cache / Session | Redis (go-redis v9) |
+| Payment | Midtrans |
+| Auth | JWT (access 15m + refresh 7d) |
+| Mail | SMTP / Mailer |
+| Logging | zerolog atau zap |
+| Validation | go-playground/validator v10 |
+| Migration | golang-migrate |
+| Docs | Swaggo |
+| Container | Docker + Docker Compose |
+| CI/CD | GitHub Actions |
+
+---
+
+## Project Structure (Enterprise Edition)
+
+Struktur kamu sudah sangat bagus. Berikut struktur final dengan tambahan yang **wajib** untuk enterprise:
+
+```
+api-v1/
+├── cmd/
+│   └── api/
+│       └── main.go
+│
+├── internal/
+│   ├── bootstrap/
+│   │   ├── app.go              # Init semua dependency (DI manual)
+│   │   └── router.go           # Register semua routes
+│   │
+│   ├── config/
+│   │   └── config.go           # Load & validate env vars
+│   │
+│   ├── database/
+│   │   ├── postgres.go         # PostgreSQL connection + pool config
+│   │   ├── mongo.go            # MongoDB connection
+│   │   └── redis.go            # Redis connection
+│   │
+│   ├── middleware/
+│   │   ├── auth_jwt.go         # JWT validation
+│   │   ├── cors.go             # CORS policy
+│   │   ├── logger.go           # Request/response logging
+│   │   ├── rate_limit.go       # Rate limiter per IP / user
+│   │   ├── recovery.go         # Panic recovery
+│   │   ├── request_id.go       # Inject X-Request-ID
+│   │   ├── role.go             # RBAC middleware
+│   │   ├── security_headers.go # Security HTTP headers
+│   │   └── timeout.go          # Request timeout
+│   │
+│   ├── module/
+│   │   ├── auth/
+│   │   │   ├── handler.go
+│   │   │   ├── model.go        # DTO request/response
+│   │   │   ├── entity.go       # Domain entity (pisahkan dari model)  ← TAMBAH
+│   │   │   ├── repository.go
+│   │   │   ├── service.go
+│   │   │   └── routes.go
+│   │   ├── cart/
+│   │   │   ├── handler.go
+│   │   │   ├── entity.go
+│   │   │   ├── model.go        ← TAMBAH (DTO)
+│   │   │   ├── repository.go
+│   │   │   ├── service.go
+│   │   │   └── routes.go
+│   │   ├── product/
+│   │   │   ├── handler.go
+│   │   │   ├── entity.go
+│   │   │   ├── model.go        ← TAMBAH (DTO)
+│   │   │   ├── repository.go
+│   │   │   ├── service.go
+│   │   │   └── routes.go
+│   │   └── payment/
+│   │       ├── handler.go      ← TAMBAH
+│   │       ├── entity.go       ← TAMBAH
+│   │       ├── model.go        ← TAMBAH
+│   │       ├── repository.go   ← TAMBAH
+│   │       ├── service.go
+│   │       └── routes.go       ← TAMBAH
+│   │
+│   └── pkg/
+│       ├── apperror/           ← TAMBAH (custom error types)
+│       │   └── apperror.go
+│       ├── db/
+│       │   └── scan.go
+│       ├── jwt/
+│       │   └── jwt.go
+│       ├── logger/
+│       │   ├── activity.go
+│       │   └── error.go
+│       ├── mailer/
+│       │   └── mailer.go
+│       ├── midtrans/
+│       │   └── midtrans.go
+│       ├── pagination/         ← TAMBAH
+│       │   └── pagination.go
+│       ├── password/
+│       │   └── bcrypt.go
+│       ├── response/
+│       │   └── response.go
+│       ├── tracer/             ← TAMBAH (observability)
+│       │   └── tracer.go
+│       ├── utils/
+│       │   └── response.go
+│       └── validator/
+│           └── validator.go
+│
+├── migrations/                 ← TAMBAH
+│   ├── 000001_create_users.up.sql
+│   ├── 000001_create_users.down.sql
+│   └── ...
+│
+├── tests/                      ← TAMBAH
+│   ├── unit/
+│   │   ├── auth/
+│   │   ├── product/
+│   │   └── cart/
+│   └── integration/
+│       ├── auth_test.go
+│       ├── product_test.go
+│       └── cart_test.go
+│
+├── docs/                       # Swagger + existing docs
+├── .env
+├── .env.example                ← TAMBAH
+├── .github/
+│   └── workflows/
+│       └── ci.yml              ← TAMBAH
+├── docker/
+│   ├── Dockerfile              ← TAMBAH
+│   └── docker-compose.yml      ← TAMBAH
+├── Makefile                    ← TAMBAH
+├── go.mod
+└── go.sum
+```
+
+---
+
+## Mandatory: Custom Error Handling (pkg/apperror)
+
+Ini **fondasi enterprise**. Semua error harus typed, bukan string biasa.
+
+```go
+// internal/pkg/apperror/apperror.go
+package apperror
+
+import "net/http"
+
+type AppError struct {
+    HTTPCode int
+    Code     string
+    Message  string
+    Err      error
+}
+
+func (e *AppError) Error() string { return e.Message }
+func (e *AppError) Unwrap() error { return e.Err }
+
+func New(httpCode int, code, message string) *AppError {
+    return &AppError{HTTPCode: httpCode, Code: code, Message: message}
+}
+
+func Wrap(httpCode int, code, message string, err error) *AppError {
+    return &AppError{HTTPCode: httpCode, Code: code, Message: message, Err: err}
+}
+
+// Predefined errors — gunakan ini di semua modul
+var (
+    ErrUnauthorized      = New(http.StatusUnauthorized, "UNAUTHORIZED", "unauthorized access")
+    ErrForbidden         = New(http.StatusForbidden, "FORBIDDEN", "access forbidden")
+    ErrNotFound          = New(http.StatusNotFound, "NOT_FOUND", "resource not found")
+    ErrBadRequest        = New(http.StatusBadRequest, "BAD_REQUEST", "invalid request")
+    ErrConflict          = New(http.StatusConflict, "CONFLICT", "resource already exists")
+    ErrInternalServer    = New(http.StatusInternalServerError, "INTERNAL_ERROR", "internal server error")
+    ErrInsufficientStock = New(http.StatusUnprocessableEntity, "INSUFFICIENT_STOCK", "insufficient stock")
+    ErrPaymentFailed     = New(http.StatusUnprocessableEntity, "PAYMENT_FAILED", "payment processing failed")
+    ErrTokenExpired      = New(http.StatusUnauthorized, "TOKEN_EXPIRED", "token has expired")
+    ErrInvalidToken      = New(http.StatusUnauthorized, "INVALID_TOKEN", "invalid token")
+)
+```
+
+---
+
+## Standard Response Format
+
+```go
+// internal/pkg/response/response.go
+package response
+
+import (
+    "github.com/gofiber/fiber/v2"
+    "zaza-api/internal/pkg/apperror"
+    "errors"
+)
+
+type Response struct {
+    Success   bool        `json:"success"`
+    Code      string      `json:"code"`
+    Message   string      `json:"message"`
+    Data      interface{} `json:"data,omitempty"`
+    Errors    interface{} `json:"errors,omitempty"`
+    Meta      *Meta       `json:"meta,omitempty"`
+    RequestID string      `json:"request_id,omitempty"`
+}
+
+type Meta struct {
+    Page       int   `json:"page"`
+    PerPage    int   `json:"per_page"`
+    Total      int64 `json:"total"`
+    TotalPages int   `json:"total_pages"`
+}
+
+func OK(c *fiber.Ctx, message string, data interface{}) error {
+    return c.Status(200).JSON(Response{
+        Success:   true,
+        Code:      "SUCCESS",
+        Message:   message,
+        Data:      data,
+        RequestID: c.Locals("requestID").(string),
+    })
+}
+
+func Created(c *fiber.Ctx, message string, data interface{}) error {
+    return c.Status(201).JSON(Response{
+        Success:   true,
+        Code:      "CREATED",
+        Message:   message,
+        Data:      data,
+        RequestID: c.Locals("requestID").(string),
+    })
+}
+
+// HandleError — satu-satunya fungsi untuk handle semua error di handler
+func HandleError(c *fiber.Ctx, err error) error {
+    var appErr *apperror.AppError
+    if errors.As(err, &appErr) {
+        return c.Status(appErr.HTTPCode).JSON(Response{
+            Success:   false,
+            Code:      appErr.Code,
+            Message:   appErr.Message,
+            RequestID: c.Locals("requestID").(string),
+        })
+    }
+    // fallback untuk unexpected error
+    return c.Status(500).JSON(Response{
+        Success: false,
+        Code:    "INTERNAL_ERROR",
+        Message: "something went wrong",
+    })
+}
+```
+
+---
+
+## Module Pattern (Wajib Konsisten di Semua Modul)
+
+Setiap modul **harus** mengikuti pola ini tanpa pengecualian.
+
+### 1. Entity (domain object)
+```go
+// internal/module/product/entity.go
+package product
+
+import "time"
+
+// Product adalah domain entity utama.
+// Jangan pernah return entity ini langsung ke HTTP response — gunakan DTO.
+type Product struct {
+    ID          int64     
+    Name        string    
+    Slug        string    
+    Description string    
+    Price       float64   
+    Stock       int       
+    CategoryID  int64     
+    IsActive    bool      
+    CreatedAt   time.Time 
+    UpdatedAt   time.Time 
+    DeletedAt   *time.Time // soft delete
+}
+```
+
+### 2. Model / DTO
+```go
+// internal/module/product/model.go
+package product
+
+// CreateProductRequest adalah DTO untuk request body.
+// Selalu validasi dengan struct tag.
+type CreateProductRequest struct {
+    Name        string  `json:"name" validate:"required,min=3,max=200"`
+    Description string  `json:"description" validate:"required"`
+    Price       float64 `json:"price" validate:"required,gt=0"`
+    Stock       int     `json:"stock" validate:"required,gte=0"`
+    CategoryID  int64   `json:"category_id" validate:"required"`
+}
+
+type UpdateProductRequest struct {
+    Name        *string  `json:"name" validate:"omitempty,min=3,max=200"`
+    Description *string  `json:"description"`
+    Price       *float64 `json:"price" validate:"omitempty,gt=0"`
+    Stock       *int     `json:"stock" validate:"omitempty,gte=0"`
+}
+
+// ProductResponse adalah DTO untuk response.
+// Kontrol field mana yang boleh keluar ke client di sini.
+type ProductResponse struct {
+    ID          int64   `json:"id"`
+    Name        string  `json:"name"`
+    Slug        string  `json:"slug"`
+    Description string  `json:"description"`
+    Price       float64 `json:"price"`
+    Stock       int     `json:"stock"`
+    IsActive    bool    `json:"is_active"`
+    CreatedAt   string  `json:"created_at"`
+}
+```
+
+### 3. Repository (Interface + Implementasi)
+```go
+// Interface di file yang sama, implementasi di bawahnya
+package product
+
+import "context"
+
+// ProductRepository mendefinisikan kontrak akses data.
+// Semua operasi DB harus lewat interface ini.
+type ProductRepository interface {
+    Create(ctx context.Context, product *Product) error
+    FindByID(ctx context.Context, id int64) (*Product, error)
+    FindBySlug(ctx context.Context, slug string) (*Product, error)
+    FindAll(ctx context.Context, filter ProductFilter) ([]Product, int64, error)
+    Update(ctx context.Context, id int64, data map[string]interface{}) error
+    Delete(ctx context.Context, id int64) error
+    DecrementStock(ctx context.Context, id int64, qty int) error // atomic!
+}
+
+type ProductFilter struct {
+    Search     string
+    CategoryID *int64
+    MinPrice   *float64
+    MaxPrice   *float64
+    Page       int
+    PerPage    int
+    SortBy     string // "price_asc", "price_desc", "newest"
+}
+```
+
+### 4. Service / Usecase
+```go
+package product
+
+import "context"
+
+type ProductService interface {
+    Create(ctx context.Context, req *CreateProductRequest, adminID int64) (*ProductResponse, error)
+    GetByID(ctx context.Context, id int64) (*ProductResponse, error)
+    GetAll(ctx context.Context, filter ProductFilter) ([]ProductResponse, int64, error)
+    Update(ctx context.Context, id int64, req *UpdateProductRequest) (*ProductResponse, error)
+    Delete(ctx context.Context, id int64) error
+}
+
+type productService struct {
+    repo  ProductRepository
+    cache CacheRepository // untuk Redis
+}
+
+func NewProductService(repo ProductRepository, cache CacheRepository) ProductService {
+    return &productService{repo: repo, cache: cache}
+}
+
+func (s *productService) GetByID(ctx context.Context, id int64) (*ProductResponse, error) {
+    // 1. Cek cache
+    if cached := s.cache.GetProduct(ctx, id); cached != nil {
+        return cached, nil
+    }
+
+    // 2. Ambil dari DB
+    product, err := s.repo.FindByID(ctx, id)
+    if err != nil {
+        return nil, apperror.Wrap(404, "NOT_FOUND", "product not found", err)
+    }
+
+    // 3. Map ke response DTO
+    resp := mapToResponse(product)
+    
+    // 4. Simpan ke cache
+    s.cache.SetProduct(ctx, id, resp)
+    
+    return resp, nil
+}
+```
+
+### 5. Handler
+```go
+package product
+
+import (
+    "github.com/gofiber/fiber/v2"
+    "zaza-api/internal/pkg/response"
+    "zaza-api/internal/pkg/validator"
+)
+
+type ProductHandler struct {
+    service ProductService
+}
+
+func NewProductHandler(service ProductService) *ProductHandler {
+    return &ProductHandler{service: service}
+}
+
+// GetByID godoc
+// @Summary      Get product by ID
+// @Tags         products
+// @Produce      json
+// @Param        id   path      int  true  "Product ID"
+// @Success      200  {object}  response.Response{data=ProductResponse}
+// @Failure      404  {object}  response.Response
+// @Router       /api/v1/products/{id} [get]
+func (h *ProductHandler) GetByID(c *fiber.Ctx) error {
+    id, err := c.ParamsInt("id")
+    if err != nil {
+        return response.HandleError(c, apperror.ErrBadRequest)
+    }
+
+    product, err := h.service.GetByID(c.Context(), int64(id))
+    if err != nil {
+        return response.HandleError(c, err)
+    }
+
+    return response.OK(c, "product retrieved successfully", product)
+}
+
+func (h *ProductHandler) Create(c *fiber.Ctx) error {
+    var req CreateProductRequest
+    if err := c.BodyParser(&req); err != nil {
+        return response.HandleError(c, apperror.ErrBadRequest)
+    }
+
+    if errs := validator.Validate(req); errs != nil {
+        return c.Status(400).JSON(fiber.Map{
+            "success": false,
+            "code":    "VALIDATION_ERROR",
+            "errors":  errs,
+        })
+    }
+
+    adminID := c.Locals("userID").(int64)
+    product, err := h.service.Create(c.Context(), &req, adminID)
+    if err != nil {
+        return response.HandleError(c, err)
+    }
+
+    return response.Created(c, "product created successfully", product)
+}
+```
+
+---
+
+## Database: Connection Pool (Wajib untuk High Traffic)
+
+```go
+// internal/database/postgres.go
+func NewPostgresDB(cfg *config.Config) (*sql.DB, error) {
+    db, err := sql.Open("pgx", cfg.PostgresDSN)
+    if err != nil {
+        return nil, fmt.Errorf("open postgres: %w", err)
+    }
+
+    // ENTERPRISE: Tuning connection pool sesuai load
+    db.SetMaxOpenConns(100)           // max concurrent connections
+    db.SetMaxIdleConns(25)            // idle connections di pool
+    db.SetConnMaxLifetime(5 * time.Minute)  // recycle connections
+    db.SetConnMaxIdleTime(2 * time.Minute)
+
+    if err := db.PingContext(context.Background()); err != nil {
+        return nil, fmt.Errorf("ping postgres: %w", err)
+    }
+
+    return db, nil
+}
+```
+
+---
+
+## Security: Enterprise Checklist
+
+### JWT Strategy
+- Access token: **15 menit**, disimpan di memory (tidak di localStorage)
+- Refresh token: **7 hari**, disimpan di Redis dengan key `refresh:{userID}:{tokenID}`
+- Setiap refresh token rotation: token lama dihapus dari Redis
+- Blacklist token saat logout menggunakan Redis TTL
+
+```go
+// Saat logout — blacklist access token yang masih valid
+func (s *authService) Logout(ctx context.Context, tokenString string, userID int64) error {
+    claims, _ := s.jwt.ParseToken(tokenString)
+    ttl := time.Until(claims.ExpiresAt.Time)
+    
+    // simpan ke blacklist sampai token expired
+    s.redis.Set(ctx, fmt.Sprintf("blacklist:%s", tokenString), "1", ttl)
+    
+    // hapus refresh token
+    s.redis.Del(ctx, fmt.Sprintf("refresh:%d", userID))
+    
+    return nil
+}
+```
+
+### Password Policy
+- Bcrypt cost: **12** (minimal)
+- Enforce: min 8 karakter, 1 huruf besar, 1 angka, 1 simbol
+- Rate limit endpoint login: **5 requests/menit per IP**
+
+### Security Headers (middleware/security_headers.go)
+```go
+// Wajib aktif di production
+c.Set("X-Content-Type-Options", "nosniff")
+c.Set("X-Frame-Options", "DENY")
+c.Set("X-XSS-Protection", "1; mode=block")
+c.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+c.Set("Content-Security-Policy", "default-src 'self'")
+c.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+```
+
+### Input Sanitization
+- Selalu validasi semua input dengan `go-playground/validator`
+- Untuk raw SQL query: **wajib** gunakan parameterized query, tidak pernah string concatenation
+- Limit request body size: `app.Use(limiter.New())` + body limit di Fiber config
+
+---
+
+## Performance: Enterprise Patterns
+
+### Pagination (pkg/pagination/pagination.go)
+```go
+package pagination
+
+type Params struct {
+    Page    int `query:"page" validate:"min=1"`
+    PerPage int `query:"per_page" validate:"min=1,max=100"`
+}
+
+func (p *Params) Normalize() {
+    if p.Page < 1 { p.Page = 1 }
+    if p.PerPage < 1 { p.PerPage = 10 }
+    if p.PerPage > 100 { p.PerPage = 100 }
+}
+
+func (p *Params) Offset() int {
+    return (p.Page - 1) * p.PerPage
+}
+```
+
+### Redis Caching Strategy
+```
+Cache key convention:
+- product:{id}              TTL: 5 menit
+- product:list:{hash_filter} TTL: 2 menit
+- user:{id}                 TTL: 10 menit
+- cart:{userID}             TTL: 1 jam
+- blacklist:{token}         TTL: sisa waktu token
+- refresh:{userID}          TTL: 7 hari
+```
+
+### Database Index (wajib di migration)
+```sql
+-- Wajib ada untuk performa query
+CREATE INDEX idx_products_category_id ON products(category_id);
+CREATE INDEX idx_products_is_active ON products(is_active);
+CREATE INDEX idx_products_slug ON products(slug);
+CREATE INDEX idx_orders_user_id ON orders(user_id);
+CREATE INDEX idx_orders_status ON orders(status);
+CREATE INDEX idx_cart_items_cart_id ON cart_items(cart_id);
+```
+
+### Avoid N+1 Query
+```go
+// ❌ N+1 — jangan
+for _, order := range orders {
+    order.Items, _ = repo.FindItemsByOrderID(ctx, order.ID)
+}
+
+// ✅ Batch load
+orders, _ := repo.FindOrders(ctx, userID)
+orderIDs := extractIDs(orders)
+items, _ := repo.FindItemsByOrderIDs(ctx, orderIDs)
+// map items ke masing-masing order
+```
+
+---
+
+## Observability (Enterprise Must-Have)
+
+### Structured Logging
+Setiap log **wajib** include: `request_id`, `user_id`, `duration`, `status_code`
+
+```go
+// Contoh log format
+{
+  "level": "info",
+  "time": "2024-01-15T10:00:00Z",
+  "request_id": "abc-123",
+  "method": "POST",
+  "path": "/api/v1/orders",
+  "status": 201,
+  "duration_ms": 45,
+  "user_id": 42,
+  "ip": "103.x.x.x"
+}
+```
+
+### Health Check Endpoint
+```go
+// Wajib ada untuk load balancer & container orchestration
+GET /health
+→ { "status": "ok", "db": "ok", "redis": "ok", "version": "1.0.0" }
+
+GET /ready
+→ 200 jika siap menerima traffic, 503 jika tidak
+```
+
+---
+
+## Testing Standards
+
+### Unit Test — Wajib per Service
+```go
+// tests/unit/product/service_test.go
+func TestProductService_GetByID_Success(t *testing.T) {
+    ctrl := gomock.NewController(t)
+    defer ctrl.Finish()
+
+    mockRepo := mocks.NewMockProductRepository(ctrl)
+    mockCache := mocks.NewMockCacheRepository(ctrl)
+    svc := NewProductService(mockRepo, mockCache)
+
+    expected := &Product{ID: 1, Name: "Laptop"}
+    mockCache.EXPECT().GetProduct(gomock.Any(), int64(1)).Return(nil)
+    mockRepo.EXPECT().FindByID(gomock.Any(), int64(1)).Return(expected, nil)
+    mockCache.EXPECT().SetProduct(gomock.Any(), int64(1), gomock.Any())
+
+    result, err := svc.GetByID(context.Background(), 1)
+
+    assert.NoError(t, err)
+    assert.Equal(t, "Laptop", result.Name)
+}
+
+func TestProductService_GetByID_NotFound(t *testing.T) {
+    // ... test error path
+}
+```
+
+### Integration Test
+```go
+// tests/integration/product_test.go
+func TestProductAPI_GetByID_Integration(t *testing.T) {
+    app := setupTestApp(t) // real DB test, bukan mock
+    defer cleanupTestDB(t)
+
+    // seed
+    product := seedTestProduct(t)
+
+    req := httptest.NewRequest("GET", fmt.Sprintf("/api/v1/products/%d", product.ID), nil)
+    req.Header.Set("Content-Type", "application/json")
+    
+    resp, err := app.Test(req, 5000)
+    
+    assert.NoError(t, err)
+    assert.Equal(t, 200, resp.StatusCode)
+    
+    var body response.Response
+    json.NewDecoder(resp.Body).Decode(&body)
+    assert.True(t, body.Success)
+}
+```
+
+### Coverage Target
+- Unit test: **minimal 80%** per service
+- Integration test: **semua endpoint** harus ada minimal 1 happy path + 1 error path
+
+---
+
+## Makefile
+
+```makefile
+.PHONY: run build test lint migrate swagger docker-up
+
+run:
+	go run cmd/api/main.go
+
+build:
+	go build -o bin/api cmd/api/main.go
+
+test:
+	go test ./... -v -race
+
+test-unit:
+	go test ./tests/unit/... -v -race -coverprofile=coverage.out
+	go tool cover -html=coverage.out -o coverage.html
+
+test-integration:
+	go test ./tests/integration/... -v -tags=integration
+
+test-coverage:
+	go test ./... -coverprofile=coverage.out
+	go tool cover -func=coverage.out
+
+migrate-up:
+	migrate -path migrations -database "$(DB_URL)" up
+
+migrate-down:
+	migrate -path migrations -database "$(DB_URL)" down
+
+swagger:
+	swag init -g cmd/api/main.go -o docs
+
+lint:
+	golangci-lint run ./...
+
+docker-up:
+	docker compose -f docker/docker-compose.yml up -d
+
+docker-down:
+	docker compose -f docker/docker-compose.yml down
+
+mock:
+	go generate ./...
+```
+
+---
+
+## Environment Variables (.env.example)
+
+```env
+# App
+APP_ENV=development
+APP_PORT=8080
+APP_NAME=zaza-api
+APP_VERSION=1.0.0
+
+# PostgreSQL
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5432
+POSTGRES_DB=zaza_db
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=secret
+POSTGRES_MAX_OPEN_CONNS=100
+POSTGRES_MAX_IDLE_CONNS=25
+
+# MongoDB
+MONGO_URI=mongodb://localhost:27017
+MONGO_DB=zaza_logs
+
+# Redis
+REDIS_HOST=localhost
+REDIS_PORT=6379
+REDIS_PASSWORD=
+REDIS_DB=0
+
+# JWT
+JWT_SECRET=your-super-secret-min-32-chars
+JWT_ACCESS_EXPIRY=15m
+JWT_REFRESH_EXPIRY=168h
+
+# Midtrans
+MIDTRANS_SERVER_KEY=
+MIDTRANS_CLIENT_KEY=
+MIDTRANS_ENV=sandbox
+
+# Rate Limit
+RATE_LIMIT_MAX=100
+RATE_LIMIT_WINDOW=1m
+RATE_LIMIT_LOGIN_MAX=5
+RATE_LIMIT_LOGIN_WINDOW=1m
+
+# Mailer
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASSWORD=
+SMTP_FROM=noreply@zaza.com
+```
+
+---
+
+## Dockerfile (Multi-stage Build)
+
+```dockerfile
+# Stage 1: Build
+FROM golang:1.24-alpine AS builder
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o bin/api cmd/api/main.go
+
+# Stage 2: Runtime (image sekecil mungkin)
+FROM alpine:3.19
+RUN apk --no-cache add ca-certificates tzdata
+WORKDIR /app
+COPY --from=builder /app/bin/api .
+COPY --from=builder /app/.env.example .env
+EXPOSE 8080
+USER nobody
+ENTRYPOINT ["./api"]
+```
+
+---
+
+## API Versioning & Endpoint Standards
+
+```
+Base: /api/v1
+
+Auth:
+  POST   /api/v1/auth/register
+  POST   /api/v1/auth/login
+  POST   /api/v1/auth/logout
+  POST   /api/v1/auth/refresh
+  POST   /api/v1/auth/forgot-password
+  POST   /api/v1/auth/reset-password
+
+Products:
+  GET    /api/v1/products
+  GET    /api/v1/products/:id
+  POST   /api/v1/products          [admin]
+  PUT    /api/v1/products/:id      [admin]
+  DELETE /api/v1/products/:id      [admin]
+
+Cart:
+  GET    /api/v1/cart              [auth]
+  POST   /api/v1/cart/items        [auth]
+  PUT    /api/v1/cart/items/:id    [auth]
+  DELETE /api/v1/cart/items/:id    [auth]
+  DELETE /api/v1/cart              [auth]
+
+Orders:
+  GET    /api/v1/orders            [auth]
+  POST   /api/v1/orders            [auth]
+  GET    /api/v1/orders/:id        [auth]
+
+Payments:
+  POST   /api/v1/payments/checkout [auth]
+  POST   /api/v1/payments/webhook  [public, verified signature]
+  GET    /api/v1/payments/:orderID [auth]
+
+Health:
+  GET    /health
+  GET    /ready
+```
+
+---
+
+## Code Quality Rules
+
+1. **Tidak boleh ada naked error** — selalu wrap dengan context: `fmt.Errorf("productService.GetByID: %w", err)`
+2. **Tidak boleh ada magic number** — gunakan konstanta bernama
+3. **Tidak boleh return entity langsung** — selalu map ke DTO/response struct
+4. **Tidak boleh ada logic di handler** — handler hanya parsing input, panggil service, dan return response
+5. **Context wajib di-pass** ke semua operasi DB, Redis, dan HTTP call
+6. **Graceful shutdown** — server harus bisa mati dengan bersih saat menerima SIGTERM/SIGINT
+7. **Semua secret dari environment** — tidak boleh ada hardcoded credential
+
+---
+
+## When to Apply
+
+Terapkan skill ini untuk **semua file** di project ZAZA E-Commerce API:
+- Setiap module baru (handler, service, repository, model, entity)
+- Setiap middleware baru
+- Setiap helper/pkg baru
+- Setiap migration file
+- Setiap test file
+- Konfigurasi Docker dan CI/CD

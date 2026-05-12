@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>ZAZA - Refund Details</title>
+    <style>
+        body { font-family: 'Inter', Arial, sans-serif; line-height: 1.6; color: #111; margin: 0; padding: 0; background-color: #f9f9f9; }
+        .container { max-width: 600px; margin: 20px auto; background: #fff; padding: 40px; border: 1px solid #eee; border-radius: 8px; }
+        .header { text-align: center; margin-bottom: 40px; }
+        .logo { font-size: 24px; font-weight: 900; letter-spacing: -1px; text-transform: uppercase; color: #000; text-decoration: none; }
+        .logo span { color: #D00027; }
+        .status-badge { display: inline-block; padding: 6px 12px; background: #e6fffa; color: #2c7a7b; font-size: 12px; font-weight: 700; border-radius: 4px; text-transform: uppercase; margin-bottom: 20px; }
+        h1 { font-size: 20px; font-weight: 800; margin-bottom: 10px; }
+        p { font-size: 14px; color: #666; }
+        .breakdown { margin: 30px 0; border-top: 1px dashed #eee; border-bottom: 1px dashed #eee; padding: 20px 0; }
+        .row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; }
+        .row.total { margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee; font-weight: 800; font-size: 16px; color: #000; }
+        .row.deduction { color: #D00027; }
+        .footer { text-align: center; margin-top: 40px; font-size: 12px; color: #999; }
+        .help-text { font-size: 12px; margin-top: 20px; color: #888; border-top: 1px solid #eee; padding-top: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <a href="#" class="logo">ZAZA<span>.</span></a>
+        </div>
+        
+        <div style="text-align: center;">
+            <div class="status-badge">Refund Processed</div>
+            <h1>Refund Berhasil Dikembalikan</h1>
+            <p>Halo {{.UserName}}, dana untuk pesanan <b>#{{.OrderNumber}}</b> telah berhasil kami kembalikan ke metode pembayaran asli Anda.</p>
+        </div>
+
+        <div class="breakdown">
+            <div class="row">
+                <span>Total Pesanan Matched</span>
+                <span>IDR {{.OrderTotal}}</span>
+            </div>
+            <div class="row">
+                <span>Pajak (Original)</span>
+                <span>IDR {{.TaxAmount}}</span>
+            </div>
+            <div class="row deduction">
+                <span>Biaya Admin (Dipotong)</span>
+                <span>- IDR {{.AdminFee}}</span>
+            </div>
+            <div class="row total">
+                <span>Dana Dikembalikan</span>
+                <span>IDR {{.NetRefund}}</span>
+            </div>
+        </div>
+
+        <p style="font-size: 13px; font-style: italic;">Note: Proses pengembalian dana ke rekening/kartu Anda mungkin membutuhkan waktu 1-5 hari kerja tergantung kebijakan bank penerbit.</p>
+
+        <div class="help-text">
+            Butuh bantuan? Balas email ini atau kunjungi <a href="#" style="color: #111;">Pusat Bantuan</a> kami.
+        </div>
+
+        <div class="footer">
+            &copy; 2026 ZAZA Global Retail. Authorized Dealer.
+        </div>
+    </div>
+</body>
+</html>

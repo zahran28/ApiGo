@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;900&family=Inter:wght@400;700&display=swap');
+  body { font-family: 'Inter', Helvetica, Arial, sans-serif; background-color: #0b111a; margin: 0; padding: 0; color: #ffffff; }
+  .wrapper { background-color: #0b111a; padding: 40px 10px; }
+  .container { max-width: 600px; margin: 0 auto; background-color: #121926; border-radius: 16px; overflow: hidden; border: 1px solid #1f2937; }
+  .hero-img { width: 100%; height: auto; display: block; }
+  .content { padding: 40px; }
+  .logo { font-family: 'Outfit', sans-serif; font-size: 24px; font-weight: 900; color: #00d285; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 30px; }
+  h1 { font-family: 'Outfit', sans-serif; font-size: 32px; font-weight: 900; margin: 0 0 20px 0; line-height: 1.2; color: #ffffff; }
+  p { font-size: 16px; line-height: 1.6; color: #9ca3af; margin-bottom: 30px; }
+  .button-container { text-align: left; }
+  .button { display: inline-block; background-color: #00d285; color: #0b111a !important; text-decoration: none; padding: 16px 32px; border-radius: 12px; font-family: 'Outfit', sans-serif; font-weight: 900; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; }
+  .footer { padding: 40px; text-align: center; font-size: 12px; color: #4b5563; border-top: 1px solid #1f2937; }
+  .highlight { color: #00d285; font-weight: 700; }
+</style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="container">
+      <img src="https://images.unsplash.com/photo-1614850523296-d8c1af93d400?q=80&w=1000&auto=format&fit=crop" class="hero-img" alt="Newsletter Hero">
+      <div class="content">
+        <div class="logo">ZAZA BROADCAST</div>
+        <h1>Hey {{User_Name}},<br>Exclusive Access Granted.</h1>
+        <p>We've analyzed your manifest and determined you're eligible for our elite retail experience. As a valued member of the ZAZA circle, your custom status is now <span class="highlight">ACTIVE</span>.</p>
+        <p>Use your unique credential at checkout to unlock your 2026 benefits.</p>
+        <div class="button-container">
+          <a href="https://zazastudio.com" class="button">EXERCISE STATUS</a>
+        </div>
+      </div>
+      <div class="footer">
+        &copy; 2026 ZAZA STUDIO. ALL RIGHTS RESERVED.<br>
+        Sent to {{User_Email}} | <a href="#" style="color: #6b7280;">Unsubscribe</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

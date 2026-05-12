@@ -1,0 +1,125 @@
+package biteship
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"zaza/internal/pkg/apperror"
+	"zaza/internal/pkg/logistics"
+)
+
+type BiteshipClient struct {
+	apiKey  string
+	baseURL string
+	client  *http.Client
+}
+
+func NewBiteshipClient(apiKey, baseURL string) *BiteshipClient {
+	return &BiteshipClient{
+		apiKey:  apiKey,
+		baseURL: baseURL,
+		client:  &http.Client{Timeout: 30 * time.Second},
+	}
+}
+
+func (c *BiteshipClient) SearchAreas(ctx context.Context, keyword string, countries ...string) ([]logistics.Area, error) {
+	escaped := url.QueryEscape(keyword)
+	countryFilter := "ID"
+	if len(countries) > 0 {
+		countryFilter = strings.Join(countries, ",")
+	}
+	
+	// MOCK INJECTION FOR INTERNATIONAL IN SANDBOX
+	// Biteship Sandbox (Test Mode) often ignores the 'countries' parameter and returns ID results
+	// Or sometimes it returns empty [] for international.
+	// We inject mock results for development if the country is NOT ID.
+	if countryFilter != "ID" && strings.Contains(c.apiKey, "_test.") {
+		mockAreas := []logistics.Area{
+			{ID: "SG-CENTRAL-01", Name: "Orchard Road, Singapore Central", Province: "Singapore", City: "Singapore", Postal: "238823"},
+			{ID: "SG-CENTRAL-02", Name: "Marina Bay, Singapore Central", Province: "Singapore", City: "Singapore", Postal: "018906"},
+			{ID: "MY-KL-01", Name: "Bukit Bintang, Kuala Lumpur", Province: "Kuala Lumpur", City: "Kuala Lumpur", Postal: "55100"},
+			{ID: "MY-KL-02", Name: "Petaling Jaya, Selangor", Province: "Selangor", City: "Petaling Jaya", Postal: "46000"},
+			{ID: "US-NY-01", Name: "Manhattan, New York City", Province: "New York", City: "New York", Postal: "10001"},
+			{ID: "US-CA-01", Name: "Hollywood, Los Angeles", Province: "California", City: "Los Angeles", Postal: "90028"},
+			{ID: "AU-NSW-01", Name: "Sydney CBD, New South Wales", Province: "New South Wales", City: "Sydney", Postal: "2000"},
+			{ID: "GB-LDN-01", Name: "Westminster, London", Province: "Greater London", City: "London", Postal: "SW1A 0AA"},
+		}
+
+		var filtered []logistics.Area
+		lowerK := strings.ToLower(keyword)
+		for _, ma := range mockAreas {
+			if strings.Contains(strings.ToLower(ma.Name), lowerK) || 
+			   strings.Contains(strings.ToLower(ma.Province), lowerK) ||
+			   strings.Contains(strings.ToLower(ma.City), lowerK) ||
+               strings.Contains(lowerK, strings.ToLower(ma.City)) {
+				filtered = append(filtered, ma)
+			}
+		}
+		
+		if len(filtered) > 0 {
+			return filtered, nil
+		}
+	}
+
+	apiUrl := fmt.Sprintf("%s/v1/maps/areas?countries=%s&input=%s&type=single", c.baseURL, countryFilter, escaped)
+
+	httpReq, err := http.NewRequestWithContext(ctx, "GET", apiUrl, nil)
+	if err != nil {
+		return nil, apperror.Wrap(http.StatusInternalServerError, "LOGISTICS_ERROR", "failed to create request", err)
+	}
+
+	httpReq.Header.Set("Authorization", c.apiKey)
+
+	resp, err := c.client.Do(httpReq)
+	if err != nil {
+		return nil, apperror.Wrap(http.StatusServiceUnavailable, "LOGISTICS_UNAVAILABLE", "failed to hit biteship", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		bodyBytes, _ := io.ReadAll(resp.Body)
+		return nil, apperror.New(resp.StatusCode, "BITESHIP_ERROR", fmt.Sprintf("Biteship API error: %s", string(bodyBytes)))
+	}
+
+	var resData struct {
+		Success bool `json:"success"`
+		Areas   []struct {
+			ID       string `json:"id"`
+			Name     string `json:"name"`
+			Province string `json:"administrative_division_level_1_name"`
+			City     string `json:"administrative_division_level_2_name"`
+			Postal   interface{} `json:"postal_code"`
+		} `json:"areas"`
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(&resData); err != nil {
+		return nil, apperror.Wrap(http.StatusInternalServerError, "LOGISTICS_PARSE_ERROR", "failed to decode biteship response", err)
+	}
+
+	var areas []logistics.Area
+	for _, a := range resData.Areas {
+		postalStr := ""
+		if val, ok := a.Postal.(string); ok {
+			postalStr = val
+		} else if num, ok := a.Postal.(float64); ok {
+			postalStr = fmt.Sprintf("%.0f", num)
+		}
+
+		areas = append(areas, logistics.Area{
+			ID:       a.ID,
+			Name:     a.Name,
+			Province: a.Province,
+			City:     a.City,
+			Postal:   postalStr,
+		})
+	}
+	return areas, nil
+}

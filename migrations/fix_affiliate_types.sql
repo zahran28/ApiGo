@@ -1,0 +1,11 @@
+-- Fix types
+DROP TABLE IF EXISTS affiliate_referrals;
+CREATE TABLE IF NOT EXISTS affiliate_referrals (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    affiliate_id UUID NOT NULL REFERENCES affiliates(id) ON DELETE CASCADE,
+    order_id BIGINT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    commission_amount DECIMAL(15,2) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);

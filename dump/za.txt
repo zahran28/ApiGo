@@ -1,0 +1,127 @@
+## [AUDIT] Security, Feature Completeness & Enterprise Readiness
+Tanggal: 2026-04-03
+Auditor: Senior Security Engineer & Enterprise Architect (AI-Assisted Static Analysis)
+Project: ZAZA E-Commerce Platform (Go Backend + Next.js Frontend)
+
+---
+
+### 🔴 SECURITY ISSUES
+
+#### Backend (Go)
+
+| No | File | Isu | Severity | Rekomendasi |
+|----|------|-----|----------|-------------|
+| 1  | `internal/middleware/cors.go` | **CORS Wildcard via Origin Reflection** — Server me-mirror Origin header apa pun dan menyertakan `Access-Control-Allow-Credentials: true`. Setiap situs jahat dapat mengirim request dengan cookie user. | CRITICAL | Gunakan allowlist origin eksplisit: `allowedOrigins := []string{"http://localhost:3000", "https://produksi.domain.com"}`, reject origin di luar list. |
+| 2  | `internal/middleware/rate_limit.go` | **Rate Limiter Bypass Localhost** — Traffic dari `127.0.0.1` dan `[::1]` sepenuhnya melewati rate limit. Di lingkungan reverse proxy (Nginx/Caddy), IP klien asli sering ter-forward sebagai loopback jika tidak dikonfigurasi `X-Forwarded-For`. | HIGH | Hapus bypass loopback di production. Gunakan `X-Real-IP` atau `X-Forwarded-For` yang divalidasi dari trusted proxy. |
+| 3  | `internal/middleware/rate_limit.go` | **Tidak Ada Rate Limiting Khusus Endpoint Sensitif** — Login, register, forgot-password, dan payment menggunakan global rate limit yang sama (20 req/s per IP). Endpoint auth sangat rawan brute force. | HIGH | Tambahkan rate limit agresif (misal: 5 req/menit) khusus untuk `POST /auth/login`, `POST /auth/register`, `POST /auth/forgot-password`. Gunakan Redis untuk rate limit terdistribusi. |
+| 4  | `internal/usecase/shipping_usecase.go:33` | **Hardcoded Fake API Key** — `apiKey: "mock_rajaongkir_key"` di-hardcode langsung dalam kode production. Jika endpoint RajaOngkir aktif, seluruh call shipping akan gagal atau menggunakan key palsu. | HIGH | Tambahkan `RajaOngkirAPIKey string` ke struct `Config`, baca dari `RAJAONGKIR_API_KEY` env var. Panic/log fatal jika kosong. |
+| 5  | `internal/handler/http/webhook_handler.go:130-138` | **Biteship Webhook tanpa Signature Verification** — Handler `HandleBiteship` membaca signature tapi tidak memverifikasi (`_ = signature`). Siapa pun bisa mengirim payload palsu untuk mengubah status order ke DELIVERED. | HIGH | Implementasi HMAC-SHA256 verification menggunakan `BiteshipWebhookSecret`. Bandingkan dengan header `Biteship-Signature` sebelum memproses. |
+| 6  | `internal/repository/postgres/auth_repository.go:237-258` | **Dynamic SQL Query Building dengan fmt.Sprintf** — Konstruksi query `GetAllUsers` menggunakan `fmt.Sprintf(" AND (name ILIKE $%d OR email ILIKE $%d)")`. Meskipun argumen sudah diparameterisasi, logika index `$N` rentan terhadap bug jika urutan penambahan args berubah. | MEDIUM | Gunakan query builder atau selalu tulis test untuk memastikan index parameterisasi benar. Pertimbangkan GORM untuk query dinamis. |
+| 7  | `internal/pkg/jwt/jwt.go` | **Tidak Ada Refresh Token Rotation** — Refresh token tidak di-rotate saat digunakan. Jika refresh token bocor/dicuri, attacker bisa terus mendapatkan access token baru tanpa batas. | MEDIUM | Implementasi token rotation: setiap kali `POST /auth/refresh` dipanggil, invalidate refresh token lama dan buat yang baru. Update ke DB dan invalidate redis cache. |
+| 8  | `internal/handler/http/upload_handler.go:50-53` | **Validasi Tipe File Lemah** — Hanya mengecek `contentType` dari query param yang dikirim klien (`strings.HasPrefix("image/")`). Klien bisa set `contentType=image/jpeg` tapi upload file PHP/executable. | MEDIUM | Lakukan Magic Bytes validation (`mimetype.Detect(file)`) pada konten aktual file. Batasi ukuran upload (misal: 5MB) dan whitelist ekstensi: `.jpg`, `.png`, `.webp`. |
+| 9  | `internal/usecase/order_usecase.go:74-75` | **Shipping Cost Hardcoded** — `ShippingCost: 10000` di-hardcode di `CreateOrderFromCart`. Ini menyebabkan semua order memiliki ongkir tetap Rp 10.000 meski courier berbeda. | MEDIUM | Ambil shipping cost dari hasil kalkulasi checkout session yang sudah disimpan di Redis. Jangan hardcode nilai bisnis di kode. |
+| 10 | `internal/handler/http/payment_handler.go` | **Midtrans Webhook tanpa Validation Layer di Handler** — Handler hanya decode payload dan langsung pass ke usecase. Meski usecase memverifikasi signature, tidak ada size limit pada request body. | MEDIUM | Tambahkan `http.MaxBytesReader(w, r.Body, 1<<20)` (1MB) di handler untuk mencegah memory exhaustion dari payload besar. |
+| 11 | `internal/bootstrap/router.go:54` | **Swagger UI Terbuka di Semua Environment** — Route `/swagger/*` tidak di-guard oleh environment check. Di production, Swagger memberikan full API surface kepada attacker. | MEDIUM | Guard dengan `if cfg.AppEnv != "production"`. Atau proteksi dengan basic auth / IP whitelist. |
+| 12 | `.env` | **Credentials Sensitif di .env tanpa .gitignore Verification** — File `.env` berisi Midtrans server key, Biteship key, Google OAuth secret. Jika ter-commit ke repo publik, semua layanan eksternal terpapar. | MEDIUM | Pastikan `.env` ada di `.gitignore`. Gunakan secrets manager (AWS Secrets Manager / GCP Secret Manager) di production. |
+| 13 | `internal/usecase/order_usecase.go` (GetOrders) | **IDOR Potensial pada GET /orders** — Perlu verifikasi bahwa endpoint list orders memfilter berdasarkan `user_id` dari JWT, bukan dari query param yang bisa dimanipulasi. | MEDIUM | Audit seluruh query di `order_postgres.go` — pastikan semua WHERE clause menyertakan `user_id = ?` yang diambil dari context, bukan dari request body. |
+| 14 | `internal/middleware/auth_jwt.go` | **Single Session Per User (Overwrite)** — `SaveSession` menghapus semua session lama sebelum menyimpan baru. Tidak ada support multi-device login dan tidak ada notifikasi jika session di-hijack dari device lain. | LOW | Pertimbangkan multi-device session support. Simpan hingga N session per user, dengan device fingerprint. |
+| 15 | `internal/bootstrap/router.go:176-185` | **Health Endpoint Membocorkan ENV Info** — Response `/health` menyertakan `env` dan `version`. Di production ini membantu attacker mengenali environment. | LOW | Filter field sensitif di production: hanya return `{"status": "ok"}` tanpa env/version detail. |
+
+#### Frontend (Next.js)
+
+| No | File | Isu | Severity | Rekomendasi |
+|----|------|-----|----------|-------------|
+| 1  | `src/context/AuthContext.tsx:73-74` | **JWT Token Disimpan di localStorage** — `zaza_token` dan `zaza_user` disimpan di localStorage. XSS attack di domain yang sama dapat mencuri token ini dan membajak sesi user. | HIGH | Pindahkan token ke `httpOnly` cookie yang di-set dari server (Next.js Route Handler). localStorage hanya untuk UI state non-sensitif. |
+| 2  | `src/context/AuthContext.tsx` | **User Data Sensitif di localStorage** — Object `zaza_user` (berisi email, nama, role) disimpan di localStorage. Ini rentan terhadap XSS dan juga tidak sinkron jika data user berubah di backend. | HIGH | Gunakan server-side session atau fetch profil user dari API setiap kali halaman di-load menggunakan httpOnly cookie auth. |
+| 3  | `src/app/products/[slug]/page.tsx:159` & `src/app/cart/page.tsx:231` | **dangerouslySetInnerHTML tanpa Sanitasi** — Digunakan untuk inject CSS string. Meski saat ini hanya CSS literal (bukan dari user input), pattern ini berbahaya jika string tersebut pernah berisi data dari API/user. | MEDIUM | Gunakan `<style>` tag via CSS Modules, Tailwind, atau styled-jsx yang aman. Hindari `dangerouslySetInnerHTML` sebisa mungkin. |
+| 4  | `src/app/admin/catalog/page.tsx:59` | **API Base URL di Client Component** — `process.env.NEXT_PUBLIC_API_URL` digunakan di client component. Jika ada API key/secret yang ditaruh di `NEXT_PUBLIC_*`, akan terbuka ke browser. | MEDIUM | Pastikan **tidak ada** secret/API key di `NEXT_PUBLIC_*` env vars. Semua call ke API sensitif harus melalui Next.js Route Handler/Server Component. |
+| 5  | `src/lib/api.ts:36-37` | **Open Redirect** — Setelah 401, redirect ke `/admin-login` atau `/login` berdasarkan `window.location.pathname`. Jika ada manipulasi path, bisa redirect ke URL yang tidak terduga. | MEDIUM | Validasi bahwa redirect URL adalah path internal (starts with `/`), bukan URL eksternal. |
+| 6  | `src/context/CartContext.tsx:42` | **Guest Session ID Tidak Aman** — `Math.random().toString(36).substring(2, 15)` sebagai session ID. `Math.random()` tidak kriptografis dan mudah diprediksi attackers. | MEDIUM | Gunakan `crypto.randomUUID()` atau library `uuid` untuk guest session ID yang kriptografis aman. |
+| 7  | `src/app/*/page.tsx` (semua pages) | **Tidak Ada CSRF Protection Eksplisit** — Form submission menggunakan fetch API tanpa CSRF token. Meski Bearer token di Authorization header sudah membantu, form yang di-submit via browser tradisional tidak terlindungi. | LOW | Implementasi double-submit cookie atau SameSite=Strict pada session cookie jika menggunakan cookie-based auth. Untuk Bearer token, ini sudah lebih aman. |
+
+---
+
+### 🟡 FITUR BELUM SELESAI
+
+| No | File/Module | Deskripsi | Status |
+|----|-------------|-----------|--------|
+| 1  | `internal/handler/http/webhook_handler.go:107-113` | Webhook events `email.delivered`, `email.bounced`, `email.complained` dari Resend hanya di-log. Tidak ada action nyata (update DB, nonaktifkan user, DSB.). | TODO — hanya logging |
+| 2  | `internal/usecase/shipping_usecase.go` | ShippingUsecase terimplementasi untuk RajaOngkir, tapi `apiKey` hardcoded `mock_rajaongkir_key`. Semua call ke RajaOngkir akan gagal di production. | Broken — mock key |
+| 3  | `internal/usecase/order_usecase.go:74` | `ShippingCost` selalu Rp 10.000. Tidak mengambil nilai dari checkout session atau routing kalkulasi Biteship. | Hardcoded — tidak akurat |
+| 4  | `tests/unit/` | Hanya 3 file test unit: `auth_oauth_test.go`, `order_usecase_test.go`, `payment_usecase_test.go`. Tidak ada test untuk: `product_usecase`, `cart_usecase`, `checkout_usecase`, `voucher_usecase`, `notification_usecase`, `banner_usecase`, `locale_usecase`, `address_usecase`, `review_usecase`. | Test coverage sangat minimal |
+| 5  | `tests/` | Tidak ada integration tests sama sekali. Folder `tests/unit/` ada tapi `tests/integration/` tidak eksis. | Missing |
+| 6  | `internal/handler/http/webhook_handler.go:130-163` | `HandleBiteship` handler terdaftar dalam kode tapi **tidak ada route yang mendaftarkan handler ini** di `router.go`. Route `/api/v1/webhooks/biteship` tidak ada. | Dead code — tidak terhubung |
+| 7  | `internal/usecase/logistics_usecase.go` | `LogisticsUsecase` hanya wrapper tipis ke `biteshipClient`. Tidak ada caching, retry logic, atau error enrichment. | Stub/thin |
+| 8  | `zaza-test-client/src/app/products/[slug]/page.tsx:120-123` | Rating bintang dan review count (`124 Reviews`) **hardcoded** di product detail page. API reviews sudah ada tapi tidak diintegrasikan ke halaman ini. | Dummy data |
+| 9  | `zaza-test-client/src/app/products/[slug]/page.tsx:94-98` | Product specs (composition, care, fit) semuanya **hardcoded** string literal — tidak dinamis dari API. | Dummy data |
+| 10 | `internal/pkg/worker/` | Worker untuk `OrderDeliveryCompletion` ada, tapi tidak ada retry logic jika gagal, tidak ada dead letter queue, tidak ada monitoring. | Incomplete |
+| 11 | `internal/handler/http/currency_handler.go` | Handler berukuran 950 bytes — sangat minimal. Perlu diverifikasi apakah semua endpoint Currency sudah lengkap dan tertest. | Perlu audit |
+| 12 | `internal/pkg/notifier/` | Folder `notifier` ada tapi tidak terlihat digunakan di router utama. Belum jelas fungsinya. | Tidak terintegrasi |
+
+---
+
+### 🔵 MISSING ENTERPRISE FEATURES
+
+| No | Kategori | Fitur | Prioritas | Estimasi Effort |
+|----|----------|-------|-----------|-----------------|
+| 1  | **Security & Auth** | **2FA / MFA Support** — Tidak ada TOTP/OTP via authenticator app. Hanya email OTP untuk reset password. Admin panel tanpa MFA adalah risiko CRITICAL di production. | CRITICAL | L (3-5 hari) |
+| 2  | **Security & Auth** | **Refresh Token Rotation** — Token refresh tidak di-rotate. Bocornya satu refresh token = akses seumur hidup. | CRITICAL | S (1-2 hari) |
+| 3  | **Security & Compliance** | **PII Data Encryption at Rest** — Email, nomor telepon, alamat disimpan as-is di PostgreSQL. Tidak ada field-level encryption untuk data sensitif user. | HIGH | L (1 minggu) |
+| 4  | **Payment & Order** | **Idempotency Key** — Endpoint `POST /checkout/payment` tidak menerima idempotency key. User bisa double-submit dan membayar dua kali untuk order yang sama. | HIGH | M (2-3 hari) |
+| 5  | **Payment & Order** | **Refund & Dispute Flow** — Tidak ada endpoint atau UI untuk refund, dispute, atau chargeback management. Ini wajib untuk e-commerce yang melakukan verifikasi Midtrans. | HIGH | XL (2 minggu) |
+| 6  | **Payment & Order** | **Order State Machine Eksplisit** — Status order tersebar (PENDING, ORDER, PACKING, DELIVERY, DELIVERED, CANCELED) tapi tidak ada guard/transition table yang mencegah transisi ilegal (misal: dari DELIVERED ke PENDING). | HIGH | M (2-3 hari) |
+| 7  | **Audit & Compliance** | **Activity Audit Trail** — Tidak ada comprehensive activity log untuk aksi admin (siapa yang mengubah role user, siapa yang menonaktifkan akun, siapa yang update harga produk). | HIGH | M (3 hari) |
+| 8  | **Observability** | **Distributed Tracing (OpenTelemetry)** — Tidak ada tracing antar service. Sulit debug issue di production ketika request melewati multiple service (Backend → Biteship → Midtrans). | HIGH | L (1 minggu) |
+| 9  | **Reliability** | **Retry + Exponential Backoff** — Semua call ke Biteship, Midtrans, Resend, RajaOngkir tidak memiliki retry logic. Jika API eksternal momentary down, transaksi gagal permanen. | HIGH | M (2-3 hari) |
+| 10 | **Reliability** | **Circuit Breaker Pattern** — Tidak ada circuit breaker untuk external service calls. Jika Biteship consistently down, semua checkout akan hung sampai timeout. | HIGH | M (2-3 hari) |
+| 11 | **RBAC** | **Granular Role-Based Access Control** — RBAC hanya 3 role (admin, staff, customer). Tidak ada permission system granular (misal: staff bisa print label tapi tidak bisa delete produk). | MEDIUM | L (1 minggu) |
+| 12 | **Core** | **Soft Delete Konsisten** — Hanya `Product` yang menggunakan `DeletedAt` (GORM soft delete). Entitas seperti `User`, `Address`, `Order`, `Category` tidak memiliki soft delete. Hard delete permanen. | MEDIUM | M (2-3 hari) |
+| 13 | **Core** | **Pagination, Sorting, Filtering Konsisten** — List endpoint (`/orders`, `/products`, `/users`) memiliki implementasi pagination yang berbeda-beda. Tidak ada standard sorting by field yang bisa dikonfigurasi. | MEDIUM | M (2-3 hari) |
+| 14 | **Core** | **Internasionalisasi (i18n)** — Semua pesan error dalam Bahasa Indonesia, response API dalam Bahasa Indonesia/Inggris campur. Tidak ada framework i18n untuk multi-bahasa. | MEDIUM | XL (2 minggu) |
+| 15 | **Compliance** | **GDPR / Data Deletion Flow** — Tidak ada endpoint untuk user melakukan data deletion request (right to be forgotten). `DeactivateSelf` tidak menghapus atau anonimisasi data PII. | MEDIUM | L (1 minggu) |
+| 16 | **Security** | **IP Whitelist untuk Admin Panel** — Admin panel (`/admin/*`) dapat diakses dari IP mana pun di dunia. Tidak ada geofencing atau IP allowlist di level middleware. | MEDIUM | S (1 hari) |
+| 17 | **Security** | **Login History & Active Sessions Management** — User tidak bisa melihat daftar device yang sedang login. Tidak ada fitur "logout semua device" atau revoke sesi tertentu. | MEDIUM | M (2-3 hari) |
+| 18 | **Observability** | **Structured Logging dengan Request ID** — Logger ada (MongoDB) tapi tidak semua log entry menyertakan `request_id` untuk tracing. Sulit korelasi log lintas request. | MEDIUM | S (1 hari) |
+| 19 | **Observability** | **Health Check dengan Dependency Status** — `/health` endpoint hanya return `ok`. Tidak ada check status: PostgreSQL connectivity, Redis connectivity, MongoDB connectivity, Biteship API reachability. | MEDIUM | S (1 hari) |
+| 20 | **Observability** | **Alerting Otomatis** — Tidak ada integration dengan alerting system (PagerDuty, Slack, Grafana AlertManager) ketika error rate meningkat atau service down. | MEDIUM | L (1 minggu) |
+| 21 | **Payment** | **Financial Reconciliation Report** — Tidak ada dashboard atau endpoint untuk melihat laporan transaksi harian, total pendapatan, refund, dll. Wajib untuk akuntansi dan audit. | MEDIUM | L (1 minggu) |
+| 22 | **Reliability** | **Migration Versioning Proper** — Tidak ada migration tool (golang-migrate, goose) yang terlihat aktif digunakan. Schema changes manual dan rawan drift antar environment. | MEDIUM | M (2 hari) |
+| 23 | **Reliability** | **Background Job Queue** — Worker untuk order delivery completion menggunakan goroutine sederhana. Tidak ada proper job queue (Redis Queue, RabbitMQ) dengan retry, monitoring, dan dead letter. | MEDIUM | XL (2 minggu) |
+| 24 | **Core** | **Product Search (Full-Text)** — Pencarian produk hanya ILIKE (case-insensitive substring). Tidak ada full-text search (PostgreSQL FTS atau Elasticsearch) untuk relevancy ranking. | LOW | L (1 minggu) |
+| 25 | **Core** | **Product Review System Lengkap** — Review ada tapi tidak terintegrasi ke product detail page frontend. Tidak ada verified purchase badge, helpful votes, atau review moderation queue. | LOW | M (3 hari) |
+| 26 | **Core** | **Multi-Currency Support** — CurrencyService ada (ExchangeRate API), tapi hanya untuk display di frontend. Tidak ada multi-currency pricing atau invoice dalam currency yang berbeda. | LOW | L (1 minggu) |
+
+---
+
+### ✅ SUMMARY
+
+**Yang SUDAH BAIK:**
+- ✅ Bcrypt cost=12 (standar enterprise) untuk password hashing
+- ✅ Midtrans webhook signature verification sudah ada
+- ✅ Resend webhook signature verification dengan Svix sudah ada
+- ✅ JWT stored di env (tidak hardcoded di kode)
+- ✅ Parameterized query (tidak ada raw string concat SQL injection)
+- ✅ Input validation menggunakan `go-playground/validator` konsisten
+- ✅ Rate limiting global sudah ada
+- ✅ Error detail internal tidak bocor ke response (menggunakan `AppError`)
+- ✅ Account lockout setelah 5 failed login attempts
+- ✅ Address ownership validation (IDOR protection) di `CreateOrderFromCart`
+- ✅ Graceful shutdown sudah diimplementasi
+- ✅ Context timeout via `middleware.Timeout`
+- ✅ Upload endpoint hanya untuk admin (auth + role protected)
+- ✅ File upload content-type validation (image/* only)
+
+---
+
+**STATISTIK:**
+- **Total security issue ditemukan: 22** (Critical: 1, High: 5, Medium: 13, Low: 3)
+- **Total fitur belum selesai: 12**
+- **Total missing enterprise feature: 26**
+
+**REKOMENDASI PRIORITAS UTAMA (Top 5 yang harus dikerjakan segera):**
+
+1. 🔴 **FIX CORS** (`internal/middleware/cors.go`) — Ganti origin reflection dengan allowlist eksplisit. Risiko CSRF attack lintas domain. *Effort: 1 jam*
+2. 🔴 localSt **Pindah JWT ke httpOnly Cookie** (`src/context/AuthContext.tsx`) —orage tidak aman untuk JWT token. *Effort: 1-2 hari*
+3. 🔴 **Fix Biteship Webhook Signature Verification** (`internal/handler/http/webhook_handler.go`) — Saat ini siapa pun bisa fake order delivery status. *Effort: 2-3 jam*
+4. 🔴 **Fix Hardcoded RajaOngkir API Key** (`internal/usecase/shipping_usecase.go`) — Shipping usecase tidak berfungsi di production. *Effort: 2 jam*
+5. 🔴 **Refresh Token Rotation** (`internal/usecase/auth_usecase.go`) — Mencegah permanent token hijacking. *Effort: 1 hari*

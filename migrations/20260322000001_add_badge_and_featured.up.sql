@@ -1,0 +1,2 @@
+ALTER TABLE categories ADD COLUMN is_featured BOOLEAN DEFAULT false;
+ALTER TABLE products ADD COLUMN badge VARCHAR(50) DEFAULT '';

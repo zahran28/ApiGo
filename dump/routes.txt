@@ -1,0 +1,161 @@
+========================================================================
+ZAZA E-COMMERCE API ROUTES
+Base URL: http://localhost:8081/api/v1
+========================================================================
+
+------------------------------------------------------------------------
+1. AUTH MODULE
+------------------------------------------------------------------------
+
+* POST /auth/register
+Deskripsi: Registrasi customer baru (Public).
+Contoh Request Body:
+{
+  "name": "John Doe",
+  "email": "john@example.com",
+  "password": "secretpassword"
+}
+
+* POST /auth/login
+Deskripsi: Login customer & admin untuk mendapatkan access token (Public).
+Contoh Request Body:
+{
+  "email": "john@example.com",
+  "password": "secretpassword"
+}
+
+* POST /auth/google
+Deskripsi: Login menggunakan Google OAuth token (Public).
+Contoh Request Body:
+{
+  "token": "google_oauth_token_string"
+}
+
+* POST /auth/refresh
+Deskripsi: Memperbarui access token menggunakan refresh token (Public).
+Contoh Request Body:
+{
+  "refresh_token": "your_refresh_token_here"
+}
+
+* POST /auth/forgot-password
+Deskripsi: Request kode OTP untuk reset password ke email (Public).
+Contoh Request Body:
+{
+  "email": "john@example.com"
+}
+
+* POST /auth/reset-password
+Deskripsi: Mengubah password menggunakan kode OTP (Public).
+Contoh Request Body:
+{
+  "email": "john@example.com",
+  "otp": "123456",
+  "new_password": "newpassword123"
+}
+
+* POST /auth/logout
+Deskripsi: Logout, blacklist access token dan hapus refresh token (Protected). Header Authorization required.
+Contoh Request Body:
+{
+  "refresh_token": "your_refresh_token_here"
+}
+
+* POST /auth/staff/register
+Deskripsi: Registrasi akun staff. Hanya bisa dilakukan oleh Admin (Protected, Role: admin).
+Contoh Request Body:
+{
+  "name": "Staff Baru",
+  "email": "staff@example.com",
+  "password": "secretpassword"
+}
+
+------------------------------------------------------------------------
+2. CATALOG / PRODUCT MODULE
+------------------------------------------------------------------------
+
+* GET /catalog/categories
+Deskripsi: Mengambil seluruh list kategori produk (Public).
+
+* GET /catalog/products?page=1&limit=10&q=laptop&category_id=xx
+Deskripsi: Mencari dan menampilkan list produk (Public). Bisa difilter.
+
+* GET /catalog/products/{slug}
+Deskripsi: Mengambil detail satu produk berdasarkan slug-nya (Public).
+
+* POST /admin/categories
+Deskripsi: Membuat kategori baru (Protected, Role: admin, staff).
+Contoh Request Body:
+{
+  "name": "Elektronik",
+  "description": "Kategori barang elektronik"
+}
+
+* POST /admin/products
+Deskripsi: Membuat produk baru (Protected, Role: admin, staff).
+Contoh Request Body:
+{
+  "name": "Laptop X1",
+  "price": 12000000,
+  "stock": 25,
+  "category_id": "uuid-kategori-disini",
+  "description": "Laptop super cepat"
+}
+
+* PUT /admin/products/{id}
+Deskripsi: Mengubah data produk (Protected, Role: admin, staff).
+Contoh Request Body: sama seperti POST /admin/products
+
+------------------------------------------------------------------------
+3. CART MODULE
+------------------------------------------------------------------------
+
+* GET /cart
+Deskripsi: Mengambil data keranjang belanja user yang sedang login (Protected).
+
+* POST /cart/items
+Deskripsi: Menambah item atau update quantity di keranjang (Protected).
+Contoh Request Body:
+{
+  "product_id": "uuid-produk-disini",
+  "quantity": 2
+}
+
+* DELETE /cart/items/{product_id}
+Deskripsi: Menghapus satu item spesifik dari keranjang belanja berdasarkan Product ID (Protected).
+
+------------------------------------------------------------------------
+4. PAYMENT MODULE
+------------------------------------------------------------------------
+
+* POST /payments/midtrans-webhook
+Deskripsi: Menerima callback status pembayaran otomatis dari Midtrans (Public/Webhook). Endpoint ini diakses Midtrans, bukan frontend.
+Contoh Request Body (Dari Midtrans):
+{
+  "order_id": "2048",
+  "transaction_status": "settlement",
+  "fraud_status": "accept",
+  "signature_key": "sha512_hash..."
+}
+
+------------------------------------------------------------------------
+*Catatan:*
+Semua endpoint berlabel (Protected) membutuhkan header saat request:
+Authorization: Bearer <access_token_disini>
+========================================================================
+
+
+note
+- non active user atau karyawan
+- integrasi midtrans dan rating
+- aws ses integrasi
+- post image
+- documentasi lengkap
+- frontend integration
+- CSRF security
+- upload image produk
+- 
+
+admin
+- buat produk masukan produk
+- input ukuran

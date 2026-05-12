@@ -1,0 +1,3 @@
+ALTER TABLE products ADD COLUMN original_price NUMERIC(12, 2) DEFAULT 0;
+ALTER TABLE products ADD COLUMN discount_start_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE products ADD COLUMN discount_end_at TIMESTAMP WITH TIME ZONE;

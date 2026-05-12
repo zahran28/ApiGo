@@ -1,0 +1,301 @@
+DOKUMENTASI ENDPOINT PRODUCT (KATALOG) - ZAZA E-COMMERCE
+Base URL: http://localhost:8081
+
+============================================================
+1. CREATE CATEGORY (ADMIN / STAFF)
+============================================================
+Judul: Tambah Kategori Baru
+Deskripsi: Membuat kategori produk baru. Sistem akan otomatis men-generate 'slug' dari nama dan mengisi metadata SEO (jika dikosongkan).
+Cara Panggil: POST /api/admin/categories
+Headers: 
+  - Content-Type: application/json
+  - Authorization: Bearer <TOKEN_JWT>
+
+Request Body (JSON):
+{
+  "name": "Sepatu Olahraga",
+  "description": "Koleksi sepatu olahraga pria dan wanita terbaik untuk lari, basket, dan gym.",
+  "meta_title": "",       // (Opsional) Kosongkan agar digenerate otomatis
+  "meta_description": ""  // (Opsional) Kosongkan agar digenerate otomatis
+}
+
+Respon Baik (201 Created):
+{
+  "message": "Kategori berhasil dibuat",
+  "data": {
+    "id": "e3b0c442-989b-464c-8a1d-721200000001",
+    "name": "Sepatu Olahraga",
+    "slug": "sepatu-olahraga",
+    "description": "Koleksi sepatu olahraga pria dan wanita terbaik untuk lari, basket, dan gym.",
+    "meta_title": "Jual Sepatu Olahraga Original dan Termurah | Zaza E-Commerce",
+    "meta_description": "Koleksi sepatu olahraga pria dan wanita terbaik untuk lari, basket, dan gym.",
+    "created_at": "2026-02-24T15:00:00Z",
+    "updated_at": "2026-02-24T15:00:00Z"
+  }
+}
+
+Respon Buruk (400 Bad Request):
+{ "error": "nama kategori tidak boleh kosong" }
+
+Respon Buruk (401 Unauthorized / 403 Forbidden):
+{ "error": "unauthorized / token tidak valid" }
+
+
+============================================================
+2. CREATE PRODUCT (ADMIN / STAFF)
+============================================================
+Judul: Tambah Produk Baru
+Deskripsi: Memasukkan data produk dengan atribut JSON fleksibel. Sistem akan membuat 'search_vector' untuk pencarian pintar dan 'slug' otomatis.
+Cara Panggil: POST /api/admin/products
+Headers: 
+  - Content-Type: application/json
+  - Authorization: Bearer <TOKEN_JWT>
+
+Request Body (JSON):
+{
+  "category_id": "e3b0c442-989b-464c-8a1d-721200000001", 
+  "sku": "NK-PEG-40",
+  "name": "Nike Air Zoom Pegasus 40",
+  "description": "Sepatu lari super ringan dan empuk. Cocok buat maraton jarak jauh.",
+  "price": 1850000,
+  "stock": 25,
+  "is_active": true,
+  "attributes": {
+    "warna": "Hitam/Putih",
+    "ukuran": [40, 41, 42, 43],
+    "tipe": "Running"
+  },
+  "images": [
+    {"url": "https://zaza.com/img/peg1.jpg", "alt": "Pegasus Depan"},
+    {"url": "https://zaza.com/img/peg2.jpg", "alt": "Pegasus Samping"}
+  ]
+}
+
+Respon Baik (201 Created):
+{
+  "message": "Produk berhasil dibuat",
+  "data": {
+    "id": "8a1d-721200000002-...",
+    "category_id": "e3b0c442-989b-464c-8a1d-721200000001",
+    "sku": "NK-PEG-40",
+    "name": "Nike Air Zoom Pegasus 40",
+    "slug": "nike-air-zoom-pegasus-40",
+    "price": 1850000,
+    "stock": 25,
+    "attributes": {...},
+    "images": [...],
+    ...
+  }
+}
+
+Respon Buruk (400 Bad Request):
+{ "error": "nama produk tidak boleh kosong" }
+
+
+============================================================
+3. GET ALL CATEGORIES (PUBLIC)
+============================================================
+Judul: Daftar Kategori
+Deskripsi: Menampilkan semua kategori yang tersedia. Digunakan untuk menu navigasi di Homepage Frontend.
+Cara Panggil: GET /api/catalog/categories
+Headers: (Tidak Perlu Token)
+
+Respon Baik (200 OK):
+{
+  "data": [
+    {
+      "id": "e3b0c442-...",
+      "name": "Sepatu Olahraga",
+      "slug": "sepatu-olahraga",
+      "description": "..."
+    }
+  ]
+}
+
+
+============================================================
+4. SEARCH & FILTER PRODUCTS (PUBLIC)
+============================================================
+Judul: Smart Search Etalase
+Deskripsi: Mencari produk menggunakan Full-Text Search (FTS). Mendukung filter harga, kategori, dan pagination.
+Cara Panggil: GET /api/catalog/products
+Headers: (Tidak Perlu Token)
+
+Query Parameters (Semua Opsional):
+- q           = Kata kunci pencarian (Cth: q=lari)
+- category_id = Filter by ID kategori (UUID)
+- min_price   = Harga minimum (Cth: min_price=100000)
+- max_price   = Harga maksimum
+- sort_by     = "cheapest", "newest", "popular" (Jika kosong & ada 'q', diurutkan berdasarkan relevansi/ranking text)
+- page        = Halaman ke- (Default: 1)
+- limit       = Batas data per halaman (Default: 20, Max: 100)
+
+Contoh URL: 
+GET /api/catalog/products?q=lari&sort_by=cheapest&page=1&limit=10
+
+Respon Baik (200 OK):
+{
+  "data": [
+    {
+      "id": "...",
+      "name": "Nike Air Zoom Pegasus 40",
+      "slug": "nike-air-zoom-pegasus-40",
+      "price": 1850000,
+      ...
+    }
+  ],
+  "meta": {
+    "page": 1,
+    "limit": 10
+  }
+}
+
+Respon Buruk (500 Internal Server Error):
+{ "error": "Gagal mencari produk" }
+
+
+============================================================
+5. GET PRODUCT DETAILS & SEO (PUBLIC)
+============================================================
+Judul: Detail Produk & Skema SEO
+Deskripsi: Mengambil detail lengkap 1 produk menggunakan 'slug'. Otomatis mengirimkan struktur JSON-LD (Schema.org) agar mudah di-index Google.
+Cara Panggil: GET /api/catalog/products/{slug}
+Headers: (Tidak Perlu Token)
+
+Contoh URL:
+GET /api/catalog/products/nike-air-zoom-pegasus-40
+
+Respon Baik (200 OK):
+{
+  "data": {
+    "id": "...",
+    "name": "Nike Air Zoom Pegasus 40",
+    "description": "...",
+    "price": 1850000,
+    "attributes": {"warna": "Hitam/Putih", ...},
+    "images": [...]
+  },
+  "seo_schema": {
+    "@context": "https://schema.org/",
+    "@type": "Product",
+    "name": "Nike Air Zoom Pegasus 40",
+    "description": "Sepatu lari super ringan dan empuk. Cocok buat maraton jarak jauh.",
+    "sku": "NK-PEG-40",
+    "offers": {
+      "@type": "Offer",
+      "price": 1850000,
+      "priceCurrency": "IDR",
+      "availability": "https://schema.org/InStock"
+    }
+  }
+}
+
+Respon Buruk (404 Not Found):
+{ "error": "Produk tidak ditemukan" }
+============================================================
+6. UPDATE PRODUCT (ADMIN / STAFF)
+============================================================
+Judul: Perbarui Data Produk & Flash Sale
+Deskripsi: Mengubah informasi produk secara mendalam (stok, harga, status). Mendukung fitur penjadwalan diskon (Harga Coret). Jika nama produk berubah, sistem otomatis me-regenerate 'slug'.
+
+Cara Panggil: PUT /api/admin/products/{id}
+Headers: 
+  - Content-Type: application/json
+  - Authorization: Bearer <TOKEN_JWT>
+
+Request Body (JSON):
+{
+  "category_id": "e3b0c442-989b-464c-8a1d-721200000001",
+  "name": "Nike Air Zoom Pegasus 40 - Promo",
+  "sku": "NIKE-PEG-40-V2",
+  "description": "Promo gila-gilaan terbatas!",
+  "price": 1500000,            // Harga yang dibayar pembeli
+  "original_price": 2000000,   // Harga asli (bakal dicoret)
+  "stock": 100,
+  "is_active": true,
+  "discount_start_at": "2026-02-26T00:00:00Z", // Waktu mulai (ISO 8601)
+  "discount_end_at": "2026-02-28T23:59:59Z"    // Waktu selesai
+}
+
+Catatan Logika Bisnis:
+1. Jika waktu sekarang berada di antara 'start_at' dan 'end_at', maka harga promo (price) berlaku.
+2. Jika waktu promo habis, sistem secara otomatis menganggap harga kembali ke 'original_price'.
+3. 'original_price' harus lebih besar dari 'price' agar label diskon muncul di Frontend.
+
+Respon Baik (200 OK):
+{
+  "status": 200,
+  "message": "Produk berhasil diupdate",
+  "data": null
+}
+
+Respon Buruk (400 Bad Request):
+{
+  "status": 400,
+  "message": "ID produk wajib diisi / Format input atau tanggal tidak valid",
+  "data": null
+}
+
+Respon Buruk (404 Not Found):
+{
+  "status": 404,
+  "message": "Produk tidak ditemukan",
+  "data": null
+}
+
+Respon Buruk (401 Unauthorized / 403 Forbidden):
+{
+  "status": 403,
+  "message": "Akses Ditolak: Role Admin/Staff required",
+  "data": null
+}
+
+============================================================
+7. SEARCH & LIST PRODUCTS (PUBLIC)
+============================================================
+Judul: Cari Produk di Etalase
+Deskripsi: Mengambil daftar produk aktif dengan fitur pencarian Full-Text Search, filter harga, dan pengurutan.
+Cara Panggil: GET /api/catalog/products
+Query Params:
+  - q: Keyword pencarian (nama/deskripsi)
+  - category_id: Filter per kategori (UUID)
+  - min_price: Filter harga minimum
+  - max_price: Filter harga maksimum
+  - sort_by: urutan (cheapest, newest)
+  - page: nomor halaman
+  - limit: jumlah data per halaman
+
+Respon Baik (200 OK):
+{
+  "status": 200,
+  "message": "Berhasil mencari produk",
+  "data": {
+    "products": [...],
+    "meta": {
+      "page": 1,
+      "limit": 10,
+      "count": 1
+    }
+  }
+}
+
+============================================================
+8. GET PRODUCT BY SLUG (PUBLIC - SEO READY)
+============================================================
+Judul: Detail Produk (SEO)
+Deskripsi: Mengambil detail lengkap produk berdasarkan slug untuk halaman produk. Menyertakan metadata JSON-LD agar produk terindeks dengan baik di Google (Rich Snippets).
+Cara Panggil: GET /api/catalog/products/{slug}
+
+Respon Baik (200 OK):
+{
+  "status": 200,
+  "message": "Berhasil mengambil detail produk",
+  "data": {
+    "product": { ... detail data ... },
+    "seo_schema": { 
+        "@context": "https://schema.org/",
+        "@type": "Product",
+        ...
+    }
+  }
+}
